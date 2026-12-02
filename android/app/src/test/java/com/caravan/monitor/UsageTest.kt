@@ -45,6 +45,19 @@ class UsageTest {
         assertTrue(log.avgA in -6.5..-3.5)
     }
 
+    @Test fun earlierSolarDoesNotWaterDownTheDraw() {
+        // Charging hard on solar, then a cloud: now 4.8 A out of a 900 Ah bank at 88 %.
+        // That's ~792 Ah / 4.8 A = ~6.9 days, not "Over 2 weeks".
+        val log = UsageLog()
+        var t = 1_700_000_000_000L
+        repeat(900) { log.add(state(a = 20.0), t); t += 1000 }
+        repeat(60) { log.add(state(a = -4.8), t); t += 1000 }
+        assertEquals(-4.8, log.avgA, 0.01)
+        assertEquals("About 7 days left at this load", UsageLog.batteryText(bat(-4.8, soc = 88.0), 900, log.avgA))
+        // Same with the bank set to 405 Ah: ~356 Ah / 4.8 A = ~3 days.
+        assertEquals("About 3 days left at this load", UsageLog.batteryText(bat(-4.8, soc = 88.0), 405, log.avgA))
+    }
+
     @Test fun gasDaysFromLineFit() {
         val start = 1_700_000_000L
         // 60 % falling 5 % a day over two days, sampled every 10 min, with a refill before it.
