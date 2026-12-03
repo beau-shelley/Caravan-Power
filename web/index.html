@@ -464,15 +464,17 @@ function checkLive() {
 setInterval(checkLive, 1000);
 
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 3200); }
-// Battery time, same as the phone app (Usage.kt): battery current averaged over ~15 min so
-// the fridge cycling doesn't make it jump, against what's left in the bank. Live states only.
+// Battery time, same as the phone app (Usage.kt): battery draw averaged over ~5 min so the
+// fridge cycling doesn't make it jump, against what's left in the bank. Live states only.
+// Only while discharging: a charging reading starts it afresh, so earlier solar can't water
+// it down and give a far too long time left.
 let avgA = NaN, avgAt = 0;
 function trackBattery(b, fresh) {
   if (!fresh) return;
   const now = Date.now(), dt = avgAt ? (now - avgAt) / 1000 : -1;
   avgAt = now;
-  if (!b || !b.on) { avgA = NaN; return; }
-  avgA = isNaN(avgA) || dt < 0 || dt > 300 ? b.a : avgA + (b.a - avgA) * Math.min(1, dt / 900);
+  if (!b || !b.on || b.a > -0.3) { avgA = NaN; return; }
+  avgA = isNaN(avgA) || dt < 0 || dt > 300 ? b.a : avgA + (b.a - avgA) * Math.min(1, dt / 300);
 }
 function hm(m) { return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; }
 function aboutDur(m) {

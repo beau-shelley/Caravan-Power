@@ -29,7 +29,11 @@ class UsageLog(private val maxSlices: Int = 8 * 144) {
     var current: Slice? = null
         private set
     private var lastAtMs = 0L
-    /** Battery current averaged over about 15 minutes, so the fridge cycling doesn't make the time jump about. */
+    /**
+     * Battery draw averaged over about 5 minutes, so the fridge cycling doesn't make the time
+     * jump about. Only while discharging: any charging reading starts it afresh, so solar from
+     * earlier can't water down the draw and give a far too long time left.
+     */
     var avgA = Double.NaN
         private set
 
@@ -39,7 +43,7 @@ class UsageLog(private val maxSlices: Int = 8 * 144) {
         lastAtMs = nowMs
         val b = st.bat
         avgA = when {
-            !b.on -> Double.NaN
+            !b.on || b.a > -DRAW_A -> Double.NaN
             avgA.isNaN() || dtS < 0 || dtS > 300 -> b.a
             else -> avgA + (b.a - avgA) * (dtS / AVG_TAU_S).coerceAtMost(1.0)
         }
@@ -73,11 +77,13 @@ class UsageLog(private val maxSlices: Int = 8 * 144) {
         Outlook(battery = batteryText(st.bat, meta.batteryAh, avgA), gas = if (st.gas.on) gasShort(all(), st.gas.pct, nowS) else null)
 
     companion object {
-        const val AVG_TAU_S = 900.0
+        const val AVG_TAU_S = 300.0
+        /** Below this much draw the battery counts as idle / charging. */
+        const val DRAW_A = 0.3
 
         /**
          * "About 2 days left at this load", "Full in 1 h 20 min", "Idle". Discharging uses the
-         * ~15 min average current against what's left in the bank ([capAh]); the hub's own
+         * ~5 min average draw against what's left in the bank ([capAh]); the hub's own
          * time-to-go (10 s average) is the fallback while the bank size isn't known.
          */
         fun batteryText(b: Battery, capAh: Int, avgA: Double): String? {
