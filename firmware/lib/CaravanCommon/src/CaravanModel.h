@@ -15,7 +15,8 @@
 
 namespace cv {
 
-constexpr int NUM_SOLAR = 2;
+// Roof (Victron or the BMPRO's solar input) + two portable Victrons.
+constexpr int NUM_SOLAR = 3;
 constexpr int NUM_TEMPS = 3;
 constexpr int NUM_TANKS = 3;
 constexpr int NUM_PUMPS = 2;
@@ -265,7 +266,7 @@ bool ensureTheftRule(RuleSet &rs);
 // ---------------------------------------------------------------- metadata
 // Slow-changing names/labels, sent on connect and whenever they change.
 struct Meta {
-  char solarName[NUM_SOLAR][16] = {"Roof", "Portable"};
+  char solarName[NUM_SOLAR][16] = {"Roof", "Portable 1", "Portable 2"};
   char tempName[NUM_TEMPS][16] = {"Inside", "Outside", "Fridge"};
   char tankName[NUM_TANKS][16] = {"Tank 1", "Tank 2", "Grey"};
   char pumpName[NUM_PUMPS][16] = {"Internal", "External"};
