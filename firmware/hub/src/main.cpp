@@ -112,8 +112,7 @@ static void startSolar(int i) {
       Serial.println("[victron] solar 2: no spare UART for a VE.Direct cable on this board - use Bluetooth");
 #endif
     } else {
-      Serial.printf("[victron] solar %d: VE.Direct only works for solar 1 and 2 - use Bluetooth
-", i + 1);
+      Serial.printf("[victron] solar %d: VE.Direct only works for solar 1 and 2 - use Bluetooth\n", i + 1);
     }
   }
   // Not Bluetooth any more: forget its key, or its readings keep landing in
