@@ -104,13 +104,15 @@ static void startSolar(int i) {
     if (i == 0) {
       gVictron[0].begin(Serial1, PIN_VE1_RX, PIN_VE1_TX);
       gVeDirectOn[i] = true;
-    } else {
+    } else if (i == 1) {
 #if HUB_HAS_VE2
       gVictron[1].begin(Serial2, PIN_VE2_RX, PIN_VE2_TX);
       gVeDirectOn[i] = true;
 #else
       Serial.println("[victron] solar 2: no spare UART for a VE.Direct cable on this board - use Bluetooth");
 #endif
+    } else {
+      Serial.printf("[victron] solar %d: VE.Direct only works for solar 1 and 2 - use Bluetooth\n", i + 1);
     }
   }
   // Not Bluetooth any more: forget its key, or its readings keep landing in

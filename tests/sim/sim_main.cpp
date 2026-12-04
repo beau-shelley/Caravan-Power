@@ -231,6 +231,18 @@ int main() {
   shot("13-home-mains");
   ui::showPage(ui::PAGE_POWER);
   shot("14-power-mains");
+  // Both portable arrays charging as well: four rows on Home
+  s.solar[2] = {true, -1, 640, 13.30f, 47.1f, 3, 0, 2.95f, 685, 12.3f};
+  app::stateDirty = true;
+  ui::showPage(ui::PAGE_HOME);
+  shot("15-home-3solar-mains");
+  s.bat.acOn = false;
+  app::stateDirty = true;
+  ui::showPage(ui::PAGE_HOME);
+  shot("16-home-3solar");
+  ui::showPage(ui::PAGE_POWER);
+  shot("17-power-3solar");
+  s.solar[2] = {};
   s.bat.acOn = false;
   s.bat.acA = 0;
   s.bat.chargeA = s.bat.solarA;

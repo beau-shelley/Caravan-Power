@@ -110,6 +110,7 @@ void tick(cv::State &s, uint32_t nowMs) {
 
   for (int i = 0; i < cv::NUM_SOLAR; i++) {
     cv::Solar &p = s.solar[i];
+    if (i >= 2) continue;  // demo has a roof and one portable array
     float w = i ? w2 : w1;
     p.online = true;
     p.pvW = w;

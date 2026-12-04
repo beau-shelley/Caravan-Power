@@ -39,10 +39,15 @@ static constexpr int PW_TOP_H = (INNER_H - GAP) * 46 / 100, PW_BOT_H = INNER_H -
 static constexpr int PW_BOT_Y = GAP + PW_TOP_H + GAP;
 static constexpr int PW_BAT_W = splitW(LARGE ? 37 : 39), PW_CHART_W = INNER_W - GAP - PW_BAT_W;
 
+static const char *const kSolarCardTitle[] = {"SOLAR CONTROLLER 1", "SOLAR CONTROLLER 2", "SOLAR CONTROLLER 3"};
+static_assert(sizeof(kSolarCardTitle) / sizeof(kSolarCardTitle[0]) == cv::NUM_SOLAR, "one title per controller");
+
 void buildPower(lv_obj_t *p) {
-  constexpr int sw = colW(cv::NUM_SOLAR), statStep = innerOf(sw) / 4;
+  // Two cards: the four stats in one row. Three narrower cards: a 2 x 2 grid.
+  constexpr int statCols = cv::NUM_SOLAR > 2 ? 2 : 4;
+  constexpr int sw = colW(cv::NUM_SOLAR), statStep = innerOf(sw) / statCols;
   for (int i = 0; i < cv::NUM_SOLAR; i++) {
-    lv_obj_t *cd = card(p, colX(i, cv::NUM_SOLAR), GAP, sw, PW_TOP_H, i == 0 ? "SOLAR CONTROLLER 1" : "SOLAR CONTROLLER 2",
+    lv_obj_t *cd = card(p, colX(i, cv::NUM_SOLAR), GAP, sw, PW_TOP_H, kSolarCardTitle[i],
                         col::SOLAR);
     spName[i] = lbl(cd, &lv_font_montserrat_20, col::TEXT, app::meta.solarName[i]);
     lv_obj_set_pos(spName[i], 0, 22);
@@ -51,10 +56,18 @@ void buildPower(lv_obj_t *p) {
     spW[i] = lbl(cd, LARGE ? &lv_font_montserrat_48 : &lv_font_montserrat_40, col::SOLAR, "-- A");
     lv_obj_set_pos(spW[i], 0, 50);
     constexpr int statY = innerOf(PW_TOP_H) - (LARGE ? 42 : 38);  // stats row along the bottom
-    spPv[i] = miniStat(cd, 0, statY, "PANEL", &spPvCap[i]);
-    spA[i] = miniStat(cd, statStep - 6, statY, "POWER");
-    spToday[i] = miniStat(cd, 2 * statStep - 12, statY, "TODAY");
-    spMax[i] = miniStat(cd, 3 * statStep + 12, statY, "PEAK");
+    if (statCols == 4) {
+      spPv[i] = miniStat(cd, 0, statY, "PANEL", &spPvCap[i]);
+      spA[i] = miniStat(cd, statStep - 6, statY, "POWER");
+      spToday[i] = miniStat(cd, 2 * statStep - 12, statY, "TODAY");
+      spMax[i] = miniStat(cd, 3 * statStep + 12, statY, "PEAK");
+    } else {
+      constexpr int rowY = statY - (LARGE ? 48 : 42);
+      spPv[i] = miniStat(cd, 0, rowY, "PANEL", &spPvCap[i]);
+      spA[i] = miniStat(cd, statStep, rowY, "POWER");
+      spToday[i] = miniStat(cd, 0, statY, "TODAY");
+      spMax[i] = miniStat(cd, statStep, statY, "PEAK");
+    }
     spErr[i] = lbl(cd, &lv_font_montserrat_12, col::ALARM, "");
     lv_obj_align(spErr[i], LV_ALIGN_TOP_RIGHT, 0, 64);
   }

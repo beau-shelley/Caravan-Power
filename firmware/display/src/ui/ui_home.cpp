@@ -83,7 +83,8 @@ static void layoutRows(bool ac, unsigned solarMask = (1u << cv::NUM_SOLAR) - 1) 
   // doesn't jump around; with mains the rows squeeze up to three.
   int shown = (ac ? 1 : 0);
   for (int i = 0; i < cv::NUM_SOLAR; i++) shown += (solarMask >> i) & 1;
-  int slots = shown > cv::NUM_SOLAR ? shown : cv::NUM_SOLAR;
+  constexpr int ROOMY = 2;  // up to two rows get the roomy layout
+  int slots = shown > ROOMY ? shown : ROOMY;
   int slot = 0;
   for (int pass = 0; pass < NROWS; pass++) {
     int i = pass == 0 ? ROW_AC : pass - 1;  // mains first, then solar in order
@@ -92,7 +93,7 @@ static void layoutRows(bool ac, unsigned solarMask = (1u << cv::NUM_SOLAR) - 1) 
       show ? lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN) : lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
     if (!show) continue;
     int y = rowTop + slot++ * space / slots;
-    bool tight = slots > cv::NUM_SOLAR;  // three rows: chip goes beside the name
+    bool tight = slots > ROOMY;  // three or more rows: chip goes beside the name
     lv_obj_set_width(mpName[i], nameW - 8);
     lv_obj_set_pos(mpName[i], 0, y);
     int barX = tight ? nameW + chipW : nameW;
