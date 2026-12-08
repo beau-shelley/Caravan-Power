@@ -262,8 +262,10 @@ fun SlideToArm(enabled: Boolean, onArm: () -> Unit, modifier: Modifier = Modifie
 @Composable
 private fun BatteryCard(s: HubState, outlook: Outlook, modifier: Modifier = Modifier) {
     val b = s.bat
-    val charging = b.on && b.a > 0.3
-    val using = b.on && b.a < -0.3
+    // Net/load can't be trusted while the BMPRO isn't reading its BC300 shunt.
+    val netOk = b.on && b.shuntOk
+    val charging = netOk && b.a > 0.3
+    val using = netOk && b.a < -0.3
     val soc = socColor(b.soc)
     SectionCard("Battery", Accent.battery, modifier, icon = Icons.Filled.BatteryChargingFull, compact = true,
         inner = Modifier.cornerGlow(soc, 0.14f, atX = 0.85f, atY = 0f, radius = 150.dp),
@@ -283,8 +285,8 @@ private fun BatteryCard(s: HubState, outlook: Outlook, modifier: Modifier = Modi
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 // Net = everything coming in minus everything going out, as measured at the battery.
-                Text(if (b.a < 0) "Net from battery" else "Net into battery", style = MaterialTheme.typography.labelMedium, color = Accent.muted)
-                GradValue(signed(b.a), "A", if (charging || using) netColor(b.a) else Surfaces.text, 30.sp)
+                Text(if (!netOk) "Net" else if (b.a < 0) "Net from battery" else "Net into battery", style = MaterialTheme.typography.labelMedium, color = Accent.muted)
+                GradValue(if (netOk) signed(b.a) else "--", "A", if (charging || using) netColor(b.a) else Surfaces.text, 30.sp)
                 Spacer(Modifier.height(4.dp))
                 Text(outlook.battery ?: ttgText(b.a, b.ttgMin), style = MaterialTheme.typography.bodyMedium, color = Accent.muted)
             }
@@ -295,7 +297,7 @@ private fun BatteryCard(s: HubState, outlook: Outlook, modifier: Modifier = Modi
             if (b.acOn) StatChip("Mains", "${b.acA.toInt()} A", Modifier.weight(1f), Accent.mains, stacked = true)
             // Total charge coming in (all solar, BMPRO and mains), as on the display.
             StatChip("Charging", "${fmt1(b.chargeA)} A", Modifier.weight(1f), stacked = b.acOn)
-            StatChip("Load", "${fmt1(b.loadA)} A", Modifier.weight(1f), stacked = b.acOn)
+            StatChip("Load", if (netOk) "${fmt1(b.loadA)} A" else "-- A", Modifier.weight(1f), stacked = b.acOn)
         }
     }
 }

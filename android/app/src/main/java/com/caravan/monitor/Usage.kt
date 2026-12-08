@@ -43,7 +43,7 @@ class UsageLog(private val maxSlices: Int = 8 * 144) {
         lastAtMs = nowMs
         val b = st.bat
         avgA = when {
-            !b.on || b.a > -DRAW_A -> Double.NaN
+            !b.on || !b.shuntOk || b.a > -DRAW_A -> Double.NaN
             avgA.isNaN() || dtS < 0 || dtS > 300 -> b.a
             else -> avgA + (b.a - avgA) * (dtS / AVG_TAU_S).coerceAtMost(1.0)
         }
@@ -88,6 +88,7 @@ class UsageLog(private val maxSlices: Int = 8 * 144) {
          */
         fun batteryText(b: Battery, capAh: Int, avgA: Double): String? {
             if (!b.on) return null
+            if (!b.shuntOk) return "Shunt not read"
             val a = if (avgA.isNaN()) b.a else avgA
             return when {
                 a < -0.3 -> {

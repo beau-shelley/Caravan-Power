@@ -290,12 +290,20 @@ void updateHome() {
     setText(lSoc, "%d%%", (int)(s.bat.soc + 0.5f));
     setText(lVolt, "%.2f V", s.bat.v);
     bool chg = s.bat.a > 0.2f;
-    setText(lAmps, "%s%.1f A", chg ? "+" : "", s.bat.a);
-    setText(lNet, "%s", chg ? "NET INTO BATTERY" : s.bat.a < -0.2f ? "NET FROM BATTERY" : "NET");
-    lv_obj_set_style_text_color(lAmps, c(chg ? col::CHARGE : s.bat.a < -0.2f ? col::LOAD : col::TEXT), 0);
-    fmtDuration(buf, sizeof(buf), s.bat.ttgMin);
-    if (s.bat.ttgMin < 0) setText(lTtg, "idle");
-    else setText(lTtg, "%s\nto %s", buf, chg ? "full" : "empty");
+    if (!s.bat.shuntOk) {
+      // BMPRO lost its BC300 shunt: its battery amps miss the Victron.
+      setText(lAmps, "-- A");
+      setText(lNet, "%s", "NET");
+      lv_obj_set_style_text_color(lAmps, c(col::TEXT), 0);
+      setText(lTtg, "shunt\nnot read");
+    } else {
+      setText(lAmps, "%s%.1f A", chg ? "+" : "", s.bat.a);
+      setText(lNet, "%s", chg ? "NET INTO BATTERY" : s.bat.a < -0.2f ? "NET FROM BATTERY" : "NET");
+      lv_obj_set_style_text_color(lAmps, c(chg ? col::CHARGE : s.bat.a < -0.2f ? col::LOAD : col::TEXT), 0);
+      fmtDuration(buf, sizeof(buf), s.bat.ttgMin);
+      if (s.bat.ttgMin < 0) setText(lTtg, "idle");
+      else setText(lTtg, "%s\nto %s", buf, chg ? "full" : "empty");
+    }
     setText(lSrc, "%s", s.bat.source == cv::BAT_SRC_BMPRO ? "BMPRO" : "shunt");
   } else {
     lv_arc_set_value(arcSoc, 0);
@@ -322,8 +330,13 @@ void updateHome() {
     lv_bar_set_value(mpBar[ROW_AC], (int)s.bat.acA, LV_ANIM_ON);
     setText(mpW[ROW_AC], "%.0f A", s.bat.acA);
   }
-  setText(lLoadA, "%.1f A", s.bat.loadA);
-  setText(lLoadW, "%.0f W", s.bat.loadA * (s.bat.v > 0 ? s.bat.v : 12.8f));
+  if (s.bat.shuntOk) {
+    setText(lLoadA, "%.1f A", s.bat.loadA);
+    setText(lLoadW, "%.0f W", s.bat.loadA * (s.bat.v > 0 ? s.bat.v : 12.8f));
+  } else {
+    setText(lLoadA, "-- A");
+    setText(lLoadW, "-- W");
+  }
   for (int i = 0; i < cv::NUM_SOLAR; i++) {
     const cv::Solar &m = s.solar[i];
     if (m.online) {

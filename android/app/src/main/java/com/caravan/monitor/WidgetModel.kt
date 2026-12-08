@@ -186,9 +186,9 @@ object WidgetModel {
                 else -> "Resting"
             },
             flowColor = netArgb(b.on, net),
-            net = if (b.on) (if (net > 0.05) "+" else if (net < -0.05) "-" else "") + one(Math.abs(net)) + " A" else "--",
+            net = if (b.on && b.shuntOk) (if (net > 0.05) "+" else if (net < -0.05) "-" else "") + one(Math.abs(net)) + " A" else "--",
             netColor = netArgb(b.on, net),
-            netFrac = if (!b.on || Math.abs(net) <= 0.3) 0.0
+            netFrac = if (!b.on || !b.shuntOk || Math.abs(net) <= 0.3) 0.0
                 else Math.signum(net) * (Math.abs(net) / NET_FULL_A).coerceIn(0.04, 1.0),
             time = if (b.on) t else "",
             water = if (tank >= 0) WidgetTile(names.water.label, "${Math.round(st.tank[tank].pct)}%", WidgetColors.WATER)
