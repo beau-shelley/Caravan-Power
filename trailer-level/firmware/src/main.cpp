@@ -125,7 +125,12 @@ class CmdCb : public NimBLECharacteristicCallbacks {
 };
 
 static void bleBegin() {
-  NimBLEDevice::init("Trailer Level");
+  // Each dongle gets its own name ("Trailer Level 3F2A", from its chip ID) so
+  // the app can tell several nearby ones apart.
+  uint64_t mac = ESP.getEfuseMac();
+  char name[24];
+  snprintf(name, sizeof(name), "Trailer Level %02X%02X", (unsigned)((mac >> 32) & 0xFF), (unsigned)((mac >> 40) & 0xFF));
+  NimBLEDevice::init(name);
   NimBLEDevice::setPower(ESP_PWR_LVL_P3);
   NimBLEServer *srv = NimBLEDevice::createServer();
   srv->setCallbacks(new ServerCb());

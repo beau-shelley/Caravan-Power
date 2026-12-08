@@ -1,8 +1,10 @@
 # Trailer level (separate project)
 
 A tiny level sensor that plugs straight into a **USB-A port** on the trailer and
-talks **Bluetooth** to a phone page showing a bubble level and how many mm to
-raise each wheel / the hitch. No hub, no Wi-Fi, no wiring in the trailer.
+talks **Bluetooth** to its own small **Trailer Level** Android app (with an
+**Android Auto** screen for parking), showing a bubble level and how many mm to
+raise each wheel / the hitch. Stand-alone: no hub, no Wi-Fi, no caravan app,
+no wiring in the trailer.
 
 Nothing here is shared with the caravan firmware. The levelling maths in
 `firmware/lib/Leveling` is a copy of the caravan's (same proven code), so a
@@ -13,7 +15,8 @@ change to one never affects the other.
 | `firmware/` | ESP32-C3 SuperMini firmware (PlatformIO) |
 | `test/` | Host test for the levelling maths (sensor mounted at random angles) |
 | `enclosure/` | 3D-printed case: `stl/` to print, `renders/`, and the scripts that make them |
-| `../web/trailer-level.html` | Phone page (lives in `web/` so GitHub Pages hosts it with the caravan level page) |
+| `android/` | Trailer Level app: phone screen + Android Auto screen |
+| `../web/trailer-level.html` | Backup phone page, no install (Chrome, Web Bluetooth) |
 
 ![assembled](enclosure/renders/1-assembled-plug-end.png)
 
@@ -77,12 +80,37 @@ connected, fast flashing = sensor not answering (check SDA/SCL).
 `enclosure/enclosure.py` makes the STLs (`pip install manifold3d trimesh numpy`);
 all sizes are at the top in `P`. Measure your parts and change them if needed.
 
-## Phone
+## Phone app
 
-Open **web/trailer-level.html** in **Chrome on Android** (iPhone: Bluefy
-browser) from GitHub Pages, tap **Connect to trailer**, pick "Trailer Level".
-Use Chrome's menu > *Add to Home screen* for an app-like icon; it works offline
-after the first visit. `?demo` shows it without the dongle.
+Install **Trailer Level** on the phone: on the repo's GitHub **Releases** page
+open the newest "Trailer Level app" and download the `.apk` (allow installs
+from the browser when asked). Open it and allow Bluetooth.
+
+- It finds level sensors nearby by itself: the one used last time if it's in
+  range, otherwise the nearest. Several sensors (e.g. two trailers) are listed;
+  tap one to use it, and **Rename** to call it "Camper trailer" etc. Each
+  sensor also has its own name built in ("Trailer Level 3F2A").
+- Set level / Learn front / trailer size / reset are all in the app.
+
+### Android Auto
+
+The same level shows on the car screen while parking: a bubble picture plus
+"Left wheel: up 22 mm" / "Hitch: down 26 mm", and **Next sensor** if more than
+one is in range. Bluetooth LE runs at the same time as Android Auto (wired or
+wireless), so the phone stays linked to both. (Wi-Fi would not: wireless
+Android Auto uses the phone's Wi-Fi to talk to the car.)
+
+Android Auto hides apps that aren't from the Play Store until you allow them, once:
+1. Phone Settings > Connected devices > Connection preferences > Android Auto
+   (or the Android Auto app), tap **Version** about 10 times, accept.
+2. **⋮ > Developer settings** > tick **Unknown sources**.
+3. Reconnect to the car: **Trailer Level** is in the car's app launcher.
+
+Many cars switch to the reversing camera in reverse and show Android Auto again
+in drive/park, and Android Auto may cut detail while moving.
+
+The page `web/trailer-level.html` (Chrome on Android, `?demo` for a preview)
+does the same as the phone app without installing anything, as a backup.
 
 ### Calibrate once (it is stored in the dongle)
 
@@ -90,7 +118,7 @@ after the first visit. `?demo` shows it without the dongle.
    and press it. Any mounting angle is cancelled out.
 2. **Learn front**: raise the front 2-3 cm with the jockey wheel and press it.
    Now the dongle knows which way the trailer faces.
-3. Open *Trailer dimensions* and enter wheel centre-to-centre and
+3. Under *Trailer size* enter wheel centre-to-centre and
    axle-to-hitch distances for the mm advice.
 
 The calibration and dimensions are saved in the ESP32's flash (NVS). Unplugging

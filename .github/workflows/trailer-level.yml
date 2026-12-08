@@ -9,6 +9,9 @@ on:
       - ".github/workflows/trailer-level.yml"
   workflow_dispatch:
 
+permissions:
+  contents: write   # to publish the Trailer Level app APK as a release
+
 concurrency:
   group: trailer-level-${{ github.ref }}
   cancel-in-progress: true
@@ -37,3 +40,41 @@ jobs:
         with:
           name: trailer-level-firmware
           path: trailer-level/firmware/.pio/build/trailer-level/firmware.bin
+
+  app:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: trailer-level/android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Unit tests
+        run: ./gradlew --no-daemon testDebugUnitTest
+      - name: Build APK
+        run: ./gradlew --no-daemon assembleDebug
+      - name: Name the APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk trailer-level-${GITHUB_SHA::7}.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trailer-level-apk
+          path: trailer-level/android/trailer-level-*.apk
+          if-no-files-found: error
+      # Download on the phone from the repo's Releases page. Only the 3 newest are
+      # kept, so the caravan app's updater (newest 20 releases) still sees its own.
+      - name: Publish as a release
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/project-thread-gvnxd2')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "trailer-app-${GITHUB_RUN_NUMBER}" trailer-level-*.apk \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Trailer Level app ${GITHUB_RUN_NUMBER}" \
+            --notes "Standalone Trailer Level app (Android + Android Auto). Branch ${GITHUB_REF_NAME}, commit ${GITHUB_SHA::7}."
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName' \
+            | grep '^trailer-app-' | sort -t- -k3 -n -r | tail -n +4 \
+            | xargs -r -I{} gh release delete {} --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
