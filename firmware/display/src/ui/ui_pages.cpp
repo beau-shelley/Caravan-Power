@@ -116,7 +116,7 @@ void updatePower() {
     int sa = (int)lroundf(s.solarA());
     int la = (int)lroundf(s.bat.loadA);
     lv_chart_set_next_value(chart, serSolar, sa);
-    lv_chart_set_next_value(chart, serLoad, la);
+    lv_chart_set_next_value(chart, serLoad, s.bat.shuntOk ? la : LV_CHART_POINT_NONE);
     // Auto-scale: keep the biggest value in view, in 20 A steps.
     static int ymax = 60;
     int peak = 20;
@@ -169,7 +169,8 @@ void updatePower() {
   fmtDuration(ttg, sizeof(ttg), s.bat.ttgMin);
   if (s.bat.online) {
     setText(bpRows[0], "%.2f V", s.bat.v);
-    setText(bpRows[1], "%+.1f A", s.bat.a);
+    if (s.bat.shuntOk) setText(bpRows[1], "%+.1f A", s.bat.a);
+    else setText(bpRows[1], "-- (shunt not read)");
     setText(bpRows[2], "%.0f%%  (%s)", s.bat.soc, ttg);
   } else {
     for (int i = 0; i < 3; i++) setText(bpRows[i], "--");
@@ -179,7 +180,8 @@ void updatePower() {
   // towing). Mains is only added while the hub detects mains bulk charging.
   if (s.bat.acOn) setText(bpRows[4], "%.1f A  + mains %.0f A", s.bat.chargerA, s.bat.acA);
   else setText(bpRows[4], "%.1f A", s.bat.chargerA);
-  setText(bpRows[5], "%.1f A", s.bat.loadA);
+  if (s.bat.shuntOk) setText(bpRows[5], "%.1f A", s.bat.loadA);
+  else setText(bpRows[5], "--");
   setText(bpRows[6], "%s", s.bat.source == cv::BAT_SRC_BMPRO ? "BMPRO" : s.bat.source == cv::BAT_SRC_SHUNT ? "Shunt" : "None");
 }
 

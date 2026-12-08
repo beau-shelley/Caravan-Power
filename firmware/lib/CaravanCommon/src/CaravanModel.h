@@ -58,6 +58,9 @@ struct Battery {
   bool acOn = false;  // mains bulk charging detected (debounced); Home shows a tile
   float chargeA = 0;  // total charging sources
   float loadA = 0;    // measured, or derived: chargeA - a
+  // false: the battery current isn't from the shunt (BMPRO lost its BC300),
+  // so net, load and time left can't be trusted: shown as "--".
+  bool shuntOk = true;
 };
 
 struct Temp {

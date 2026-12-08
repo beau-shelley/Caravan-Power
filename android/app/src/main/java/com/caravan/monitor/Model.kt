@@ -13,6 +13,9 @@ data class Battery(
     // BMPRO and Victrons don't explain. acOn = bulk mains charging detected.
     val acA: Double = 0.0, val acOn: Boolean = false,
     val chargeA: Double = 0.0,  // total charge coming in (solar + BMPRO + mains)
+    // false: the BMPRO isn't reading its BC300 shunt, so net, load and time
+    // left can't be trusted (hub key "sok", only sent when false): show "--".
+    val shuntOk: Boolean = true,
 )
 
 // a = charge current into the battery (what the app shows); w = panel watts.
@@ -158,6 +161,7 @@ data class HubState(
                     solarA = b.optDouble("sa", 0.0), chargerA = b.optDouble("ca", 0.0), loadA = b.optDouble("load", 0.0),
                     acA = b.optDouble("aca", 0.0), acOn = b.optBoolean("acon"),
                     chargeA = b.optDouble("chg", 0.0),
+                    shuntOk = b.optBoolean("sok", true),
                 ),
                 sol = o.optJSONArray("sol").objects().map {
                     Solar(it.optBoolean("on"), it.optDouble("w", 0.0), it.optDouble("yt", 0.0), it.optDouble("mx", 0.0), it.optInt("err"), it.optDouble("ba", 0.0))

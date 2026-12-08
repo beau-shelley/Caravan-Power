@@ -168,7 +168,7 @@ class WidgetFeed(private val context: Context, private val hub: HubClient, priva
             combine(hub.state, hub.age, hub.meta, hub.status, usage.outlook) { st, age, meta, conn, outlook ->
                 val now = System.currentTimeMillis()
                 // Average the net current over the last minute of live readings (each new state once).
-                if (st == null || !age.live || !st.bat.on) netAvg.clear()
+                if (st == null || !age.live || !st.bat.on || !st.bat.shuntOk) netAvg.clear()
                 else if (st !== lastState) netAvg.add(st.bat.a, now)
                 lastState = st
                 WidgetModel.build(st, meta, age, outlook, conn, now, last, netAvg.value()) to now

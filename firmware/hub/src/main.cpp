@@ -6,11 +6,13 @@
 #include <esp_task_wdt.h>
 #include <cctype>
 #include <LittleFS.h>
+#include <Preferences.h>
 #include <Wire.h>
 #include <esp_heap_caps.h>
 #include <mbedtls/platform.h>
 
 #include "AcCharge.h"
+#include "ShuntCheck.h"
 #include "AlertEngine.h"
 #include "Bmpro.h"
 #include "CaravanModel.h"
@@ -35,6 +37,8 @@ using namespace hub;
 static cv::State gState;
 static cv::AlertEngine gAlerts;
 static cv::AcChargeDetector gAcCharge;  // mains chargers, inferred by elimination
+static cv::ShuntCheck gShuntCheck;      // has the BMPRO lost its BC300 shunt?
+
 static VictronPort gVictron[cv::NUM_SOLAR];
 static TempSensors gTemps;
 static TankInputs gTanks;
@@ -658,6 +662,44 @@ void hub::handleCommand(JsonObjectConst cmd, Source src, JsonDocument &reply) {
 }
 
 // ---------------------------------------------------------------- periodic logic
+// The BMPRO's battery current only means "net" while it reads the BC300
+// shunt. Without it, it sits on the BMPRO's own solar input and misses the
+// Victron, so the derived load balloons (2026-12-08: ~45 A shown, ~8 A real).
+// While that's detected: net, load and time left go to "--" and the phone
+// gets one alert. The verdict is kept across restarts (written on change).
+static void checkShunt(uint32_t now) {
+  static bool loaded = false;
+  if (!loaded) {
+    loaded = true;
+    Preferences p;
+    p.begin("bat", true);
+    gShuntCheck.set(p.getBool("blind", false));
+    p.end();
+  }
+  cv::Battery &b = gState.bat;
+  bool viaBmpro = !demo::kOn && gBmproOn && b.online && b.source == cv::BAT_SRC_BMPRO;
+  if (viaBmpro && gShuntCheck.update(b.a, gBmpro.solarA(), b.solarA, now)) {
+    bool blind = gShuntCheck.blind();
+    Preferences p;
+    p.begin("bat", false);
+    p.putBool("blind", blind);
+    p.end();
+    Serial.printf("[bat] BMPRO battery current %s the Victron charge (BC300 shunt %s)\n",
+                  blind ? "misses" : "includes", blind ? "not read" : "back");
+    gNotify.push("Battery monitor",
+                 blind ? "The BMPRO isn't reading the BC300 shunt (battery amps = its solar input). "
+                         "Load, net and time left hidden until it's back."
+                       : "BC300 shunt readings are back",
+                 cv::SEV_WARN, !blind);
+    stateChanged();
+  }
+  b.shuntOk = !(viaBmpro && gShuntCheck.blind());
+  if (!b.shuntOk) {
+    b.loadA = 0;
+    b.ttgMin = -1;
+  }
+}
+
 static void updateLoads(uint32_t now) {
   for (int i = 0; i < cv::NUM_PUMPS; i++) {
     SwitchedOutput &o = gPump[i];
@@ -1057,6 +1099,7 @@ void loop() {
     // don't explain is theirs. Runs every loop, after the battery drivers, so
     // chargeA / loadA always include it. Uses the BMPRO load figure when known.
     gAcCharge.update(gState, now, demo::kOn ? demo::loadA() : gBmproOn ? gBmpro.loadA() : -1);
+    checkShunt(now);
 
     static uint32_t nextEval = 0;
     if ((int32_t)(now - nextEval) >= 0) {

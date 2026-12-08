@@ -52,8 +52,8 @@ bool metricValue(const State &s, Metric m, float &out) {
   switch (m) {
     case M_BAT_V: out = s.bat.v; return s.bat.online;
     case M_BAT_SOC: out = s.bat.soc; return s.bat.online && s.bat.source != BAT_SRC_NONE;
-    case M_BAT_A: out = s.bat.a; return s.bat.online;
-    case M_LOAD_A: out = s.bat.loadA; return s.bat.online;
+    case M_BAT_A: out = s.bat.a; return s.bat.online && s.bat.shuntOk;
+    case M_LOAD_A: out = s.bat.loadA; return s.bat.online && s.bat.shuntOk;
     case M_CHARGE_A: out = s.bat.chargeA; return s.bat.online;
     case M_SOLAR_A: {
       bool any = false;
@@ -274,6 +274,7 @@ void stateToJson(const State &s, JsonObject o) {
   b["acon"] = s.bat.acOn;
   b["chg"] = r1(s.bat.chargeA);
   b["load"] = r1(s.bat.loadA);
+  if (!s.bat.shuntOk) b["sok"] = false;  // omitted while fine
 
   JsonArray sol = o["sol"].to<JsonArray>();
   for (auto &x : s.solar) {
@@ -385,6 +386,7 @@ void stateFromJson(State &s, JsonObjectConst o) {
   s.bat.acOn = b["acon"] | false;
   s.bat.chargeA = b["chg"] | 0.0f;
   s.bat.loadA = b["load"] | 0.0f;
+  s.bat.shuntOk = b["sok"] | true;
 
   JsonArrayConst sol = o["sol"];
   for (int i = 0; i < NUM_SOLAR; i++) {

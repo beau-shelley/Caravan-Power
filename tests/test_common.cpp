@@ -5,6 +5,7 @@
 #include <string>
 
 #include "AcCharge.h"
+#include "ShuntCheck.h"
 #include "AirHeater.h"
 #include "AlertEngine.h"
 #include "CaravanModel.h"
@@ -636,6 +637,42 @@ static void testWeather() {
   CHECK(!strcmp(gp, "/v1/search?count=6&language=en&countryCode=AU&name=Port%20Macquarie%27s"));
 }
 
+static void testShuntCheck() {
+  ShuntCheck c;
+  uint32_t t = 0;
+  auto run = [&](float bat, float bmproSolar, float victron, uint32_t ms) {
+    bool changed = false;
+    for (uint32_t end = t + ms; t < end; t += 1000) changed |= c.update(bat, bmproSolar, victron, t);
+    return changed;
+  };
+  // Shunt working: battery = roof 18 + Victron 44 - loads 8.
+  CHECK(!run(54, 18, 44, 600000) && !c.blind());
+  // 2026-12-08: battery amps sit on the BMPRO solar input, Victron missing.
+  CHECK(!run(18.1f, 18.1f, 43.7f, 170000) && !c.blind());  // not yet 3 min
+  CHECK(run(18.1f, 18.1f, 43.7f, 20000) && c.blind());
+  // Night: no Victron, can't tell, verdict holds.
+  CHECK(!run(-8, 0, 0, 3600000) && c.blind());
+  // A brief look back is not enough; a minute of it is.
+  CHECK(!run(50, 18, 40, 30000) && c.blind());
+  CHECK(!run(19, 18, 40, 5000) && c.blind());
+  CHECK(run(50, 18, 40, 70000) && !c.blind());
+  // BMPRO solar unknown: no change.
+  CHECK(!run(18, -1, 40, 600000) && !c.blind());
+  // JSON: sok only sent when false, default true.
+  State s, r;
+  JsonDocument d;
+  stateToJson(s, d.to<JsonObject>());
+  CHECK(d["bat"]["sok"].isNull());
+  s.bat.shuntOk = false;
+  d.clear();
+  stateToJson(s, d.to<JsonObject>());
+  stateFromJson(r, d.as<JsonObjectConst>());
+  CHECK(!r.bat.shuntOk);
+  float v;
+  s.bat.online = true;
+  CHECK(!metricValue(s, M_LOAD_A, v));
+}
+
 static void testAcCharge() {
   State s;
   s.bat.online = true;
@@ -1139,6 +1176,7 @@ int main() {
   testTheftGuard();
   testHeater();
   testAcCharge();
+  testShuntCheck();
   testWeather();
   testLeveling();
   testBleSensors();
