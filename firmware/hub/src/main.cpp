@@ -1019,7 +1019,8 @@ void loop() {
     // never be silent: its "too warm" rule can't fire without a live reading.
     // Push a warning once when it stops and once when it's back. (A "reading
     // hasn't changed" alert was tried and dropped on 2026-11-27: a fridge is
-    // naturally steady, so it fired on a healthy sensor.)
+    // naturally steady, so it fired on a healthy sensor.) The fridge only
+    // counts as quiet after 30 min with no reading at all (Beau 2026-12-08).
     {
       static bool warned[cv::NUM_TEMPS] = {};
       static bool seenOk[cv::NUM_TEMPS] = {};
@@ -1032,8 +1033,10 @@ void loop() {
         bool bad = !t.online;
         if (!bad) seenOk[role] = true;
         if (bad && !warned[role] && seenOk[role]) {
-          gNotify.push(gConfig.meta.tempName[role], "No reading from the sensor for 2 min - flat battery or out of range?",
-                       cv::SEV_WARN);
+          char msg[80];
+          snprintf(msg, sizeof(msg), "No reading from the sensor for %u min - flat battery or out of range?",
+                   (unsigned)(BleTempRx::staleMsFor(role) / 60000));
+          gNotify.push(gConfig.meta.tempName[role], msg, cv::SEV_WARN);
           warned[role] = true;
         } else if (!bad && warned[role]) {
           gNotify.push(gConfig.meta.tempName[role], "Sensor reading again", cv::SEV_WARN, true);

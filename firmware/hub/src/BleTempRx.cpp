@@ -16,7 +16,11 @@ namespace {
 // minutes of silence: long enough to ride out packets a fridge's metal cabinet
 // blocks, short enough that the screens don't keep showing an old reading
 // (2026-11-25: was 10 min).
+// The fridge is the exception (Beau 2026-12-08): its cabinet blocks most
+// packets and a steady reading is normal, so it keeps its last reading and
+// only counts as offline after 30 minutes with nothing heard at all.
 constexpr uint32_t STALE_MS = 2UL * 60 * 1000;
+constexpr uint32_t FRIDGE_STALE_MS = 30UL * 60 * 1000;
 
 struct Dev {
   char addr[18];
@@ -115,13 +119,14 @@ void BleTempRx::poll(cv::State &s) {
   for (int role = 0; role < cv::NUM_TEMPS; role++) {
     if (gConfig.tempSrc[role] != TEMP_BLE) continue;
     cv::Temp &t = s.temp[role];
+    const uint32_t staleMs = staleMsFor(role);
     bool found = false;
     float c = 0;
     int8_t batt = -1;
     portENTER_CRITICAL(&gLock);
     for (int i = 0; i < gDevCount; i++) {
       const Dev &d = gDevs[i];
-      if (d.lastMs && strcasecmp(d.addr, gConfig.tempBle[role]) == 0 && now - d.lastMs < STALE_MS) {
+      if (d.lastMs && strcasecmp(d.addr, gConfig.tempBle[role]) == 0 && now - d.lastMs < staleMs) {
         found = true;
         c = d.tempC;
         batt = d.batt;
@@ -140,6 +145,8 @@ void BleTempRx::poll(cv::State &s) {
     if (c > t.maxC) t.maxC = c;
   }
 }
+
+uint32_t BleTempRx::staleMsFor(int role) { return role == cv::TEMP_FRIDGE ? FRIDGE_STALE_MS : STALE_MS; }
 
 uint32_t BleTempRx::unchangedMs(const char *addr) const {
   uint32_t out = 0;
