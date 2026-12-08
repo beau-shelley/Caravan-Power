@@ -27,6 +27,27 @@ touchscreen for setup and sends alerts as phone notifications.
     10 minutes while connected (`usage.csv`, 8 days); gaps don't skew the rate.
   Both blank out while the data isn't live.
 
+## Android Auto (Level on the car screen)
+
+While parking, the car's screen can show the **Level**: a bubble picture plus
+"Left wheel: up 22 mm" / "Hitch: down 26 mm". Tap **Caravan** / **Trailer** to
+switch between the caravan hub's level and the trailer level dongle
+(`trailer-level/`, straight over Bluetooth, works with no internet).
+
+Android Auto hides apps that didn't come from the Play Store until you allow them, once:
+
+1. On the phone open **Android Auto settings** (Settings > Connected devices >
+   Connection preferences > Android Auto, or the Android Auto app).
+2. Tap **Version** at the bottom about 10 times, accept "Allow development settings".
+3. Top-right **⋮ > Developer settings** > tick **Unknown sources**.
+4. Reconnect to the car: **Caravan** appears in the car's app launcher.
+
+The first time, the Trailer view asks for Bluetooth: tap **Allow** on the car
+screen and accept on the phone. Calibration is still done from the phone
+(app Level tab for the caravan, `web/trailer-level.html` for the trailer).
+Notes: many cars switch to the reversing camera while in reverse and only show
+Android Auto again in drive/park; Android Auto may also cut detail while moving.
+
 ## Updates
 
 Every push to `main` or the app branch builds the APK and publishes it as a GitHub
