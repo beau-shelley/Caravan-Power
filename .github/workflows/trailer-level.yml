@@ -1,0 +1,39 @@
+name: trailer-level
+
+# Separate project: only runs when the trailer level files change.
+on:
+  push:
+    paths:
+      - "trailer-level/**"
+      - "web/trailer-level*"
+      - ".github/workflows/trailer-level.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: trailer-level-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Levelling maths test
+        run: |
+          g++ -std=c++17 -Wall -Werror -fsanitize=address,undefined -I trailer-level/firmware/lib/Leveling \
+            trailer-level/test/test_leveling.cpp trailer-level/firmware/lib/Leveling/Leveling.cpp -o leveltest
+          ./leveltest
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-6.1.19-trailer-${{ hashFiles('trailer-level/firmware/platformio.ini') }}
+      - run: pip install "platformio==6.1.19"
+      - name: Build firmware
+        run: pio run -d trailer-level/firmware
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trailer-level-firmware
+          path: trailer-level/firmware/.pio/build/trailer-level/firmware.bin

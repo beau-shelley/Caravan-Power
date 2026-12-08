@@ -1,0 +1,10 @@
+{
+  "name": "Trailer Level",
+  "short_name": "Trailer",
+  "start_url": "trailer-level.html",
+  "scope": "trailer-level.html",
+  "display": "standalone",
+  "background_color": "#0b0c0d",
+  "theme_color": "#0b0c0d",
+  "icons": []
+}
