@@ -1,7 +1,7 @@
 // Trailer level dongle.
 //
 // ESP32-C3 SuperMini + MPU-6050 in a small case on a USB-A plug. It only takes
-// power from the USB port. The phone page (web/trailer-level.html) connects
+// power from the USB port. The Trailer Level app (or web/trailer-level.html) connects
 // over Bluetooth, shows the bubble and wheel/hitch heights, and sends the
 // "Set level" / "Learn front" commands.
 //
@@ -24,7 +24,7 @@ static constexpr int PIN_SDA = 5;
 static constexpr int PIN_SCL = 6;
 static constexpr int PIN_LED = 8;  // SuperMini blue LED, on when LOW
 
-// Bluetooth service, used by web/trailer-level.html. Different from the
+// Bluetooth service, used by the Trailer Level app and web/trailer-level.html. Different from the
 // caravan hub's level service so the two never get mixed up.
 static const char *SVC = "8d5c0101-6b0e-4e4f-9c6a-2f1c7a4e0001";
 static const char *DATA = "8d5c0102-6b0e-4e4f-9c6a-2f1c7a4e0001";  // read/notify
@@ -131,7 +131,13 @@ static void bleBegin() {
   char name[24];
   snprintf(name, sizeof(name), "Trailer Level %02X%02X", (unsigned)((mac >> 32) & 0xFF), (unsigned)((mac >> 40) & 0xFF));
   NimBLEDevice::init(name);
-  NimBLEDevice::setPower(ESP_PWR_LVL_P3);
+  // Full power (+18 dBm, was +3): the phone may be in the car's cab with the
+  // sensor at the back of the trailer. Costs ~20 mA more from the USB port.
+  NimBLEDevice::setPower(ESP_PWR_LVL_P18, ESP_BLE_PWR_TYPE_DEFAULT);
+  NimBLEDevice::setPower(ESP_PWR_LVL_P18, ESP_BLE_PWR_TYPE_ADV);
+  NimBLEDevice::setPower(ESP_PWR_LVL_P18, ESP_BLE_PWR_TYPE_SCAN);
+  // The app asks for the BLE 5 long-range (Coded) radio mode once connected if
+  // the phone supports it; the C3's radio accepts that by itself.
   NimBLEServer *srv = NimBLEDevice::createServer();
   srv->setCallbacks(new ServerCb());
   srv->advertiseOnDisconnect(true);

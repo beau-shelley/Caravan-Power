@@ -80,6 +80,21 @@ connected, fast flashing = sensor not answering (check SDA/SCL).
 `enclosure/enclosure.py` makes the STLs (`pip install manifold3d trimesh numpy`);
 all sizes are at the top in `P`. Measure your parts and change them if needed.
 
+## Range (phone in the car, sensor at the back of the trailer)
+
+- The dongle transmits at full power (+18 dBm).
+- Once connected, the app switches the link to Bluetooth 5 **long range**
+  (Coded PHY, about 4x the range) when the phone supports it (most Android
+  phones from ~2019 on). If a phone drops the link soon after that switch, the
+  app remembers and stays on the normal mode for that sensor.
+- The app shows the live signal next to the sensor ("signal good (-72 dBm) ·
+  long range"); the car screen warns when it's very weak. Check it with the
+  phone where it sits while driving.
+- Weakest part is the SuperMini's tiny chip antenna. If range is still poor,
+  swap the board for a **Seeed XIAO ESP32-C3** (same size, same firmware and
+  wiring: SDA D3/GPIO5, SCL D4/GPIO6) with its external antenna stuck on the
+  outside of the case; it has no blue status LED.
+
 ## Phone app
 
 Install **Trailer Level** on the phone: on the repo's GitHub **Releases** page

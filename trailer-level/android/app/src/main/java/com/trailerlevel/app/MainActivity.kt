@@ -71,6 +71,8 @@ private fun LevelScreen(ble: LevelBle, onAllow: () -> Unit, onBluetoothOn: () ->
     val reading by ble.reading.collectAsStateWithLifecycle()
     val nearby by ble.nearby.collectAsStateWithLifecycle()
     val current by ble.current.collectAsStateWithLifecycle()
+    val linkRssi by ble.linkRssi.collectAsStateWithLifecycle()
+    val longRange by ble.longRange.collectAsStateWithLifecycle()
     // Re-check staleness every second even if no new reading arrives.
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
@@ -119,6 +121,7 @@ private fun LevelScreen(ble: LevelBle, onAllow: () -> Unit, onBluetoothOn: () ->
             list.forEach { addr ->
                 val d = nearby.firstOrNull { it.address == addr }
                 val isCur = addr == current
+                val rssi = if (isCur && linkRssi != null) linkRssi else d?.rssi
                 Row(
                     Modifier.fillMaxWidth().background(if (isCur) Tile else Color.Transparent, RoundedCornerShape(10.dp))
                         .clickable { ble.choose(addr) }.padding(10.dp),
@@ -128,7 +131,8 @@ private fun LevelScreen(ble: LevelBle, onAllow: () -> Unit, onBluetoothOn: () ->
                         Text(ble.displayName(addr) ?: addr, color = TextC, fontSize = 16.sp)
                         Text(
                             (if (isCur) (if (connected) "Connected" else "Connecting…") else "Tap to use") +
-                                (d?.let { " · signal ${bars(it.rssi)}" } ?: "") +
+                                (rssi?.let { " · signal ${bars(it)} ($it dBm)" } ?: "") +
+                                (if (isCur && longRange) " · long range" else "") +
                                 (if (ble.nickname(addr) != null) " · ${d?.name ?: ""}" else ""),
                             color = Muted, fontSize = 12.sp)
                     }
@@ -143,6 +147,7 @@ private fun LevelScreen(ble: LevelBle, onAllow: () -> Unit, onBluetoothOn: () ->
             Text("How to calibrate (once per trailer)", color = TextC, fontWeight = FontWeight.SemiBold)
             Text("1. Set level: park on ground you've checked with a spirit level and press Set level. The sensor can stick out of the USB port at any angle.", color = Muted, fontSize = 13.sp)
             Text("2. Learn front: raise the front 2-3 cm with the jockey wheel and press Learn front.", color = Muted, fontSize = 13.sp)
+            Text("Range: check the signal above with the phone where it sits while driving. \"weak\" still works; \"very weak\" may drop out, so try another USB port nearer the front.", color = Muted, fontSize = 13.sp)
             Text("It's saved inside the sensor, so unplugging doesn't lose it. Redo both if you move it to another USB port.", color = Muted, fontSize = 13.sp)
             Btn("Reset calibration", enabled = connected) { ask = "reset" }
         }
@@ -167,7 +172,7 @@ private fun LevelScreen(ble: LevelBle, onAllow: () -> Unit, onBluetoothOn: () ->
     }
 }
 
-private fun bars(rssi: Int) = when {
+fun bars(rssi: Int) = when {
     rssi > -60 -> "strong"
     rssi > -75 -> "good"
     rssi > -88 -> "weak"

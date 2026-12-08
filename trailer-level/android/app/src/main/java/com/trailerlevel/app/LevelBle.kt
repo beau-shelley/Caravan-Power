@@ -48,6 +48,13 @@ class LevelBle(private val ctx: Context) {
     val nearby: StateFlow<List<Dongle>> = _nearby
     private val _current = MutableStateFlow<String?>(null)  // address of the dongle we're linked/linking to
     val current: StateFlow<String?> = _current
+    /** Signal strength of the live link (dBm), for checking range from the driver's seat. */
+    private val _linkRssi = MutableStateFlow<Int?>(null)
+    val linkRssi: StateFlow<Int?> = _linkRssi
+    /** True when the link runs in BLE 5 long-range (Coded) mode. */
+    private val _longRange = MutableStateFlow(false)
+    val longRange: StateFlow<Boolean> = _longRange
+    private var codedAskedAt = 0L
 
     private val prefs = ctx.getSharedPreferences("level", Context.MODE_PRIVATE)
     private val main = Handler(Looper.getMainLooper())
@@ -223,6 +230,19 @@ class LevelBle(private val ctx: Context) {
         cmdChr = null
         _current.value = null
         _reading.value = null
+        _linkRssi.value = null
+        _longRange.value = false
+    }
+
+    /** Every 2 s while linked: read the signal strength. */
+    private val rssiPoll = object : Runnable {
+        @SuppressLint("MissingPermission")
+        override fun run() {
+            val g = gatt ?: return
+            if (_phase.value != Phase.CONNECTED) return
+            try { g.readRemoteRssi() } catch (_: Exception) {}
+            main.postDelayed(this, 2000)
+        }
     }
 
     private val gattCb = object : BluetoothGattCallback() {
@@ -232,6 +252,12 @@ class LevelBle(private val ctx: Context) {
                 g.discoverServices()
             } else main.post {
                 if (gatt === g) {
+                    // Dropped soon after switching to long range: this phone/sensor pair
+                    // doesn't get on with it, so stay on the normal radio mode from now on.
+                    if (codedAskedAt != 0L && System.currentTimeMillis() - codedAskedAt < 15_000) {
+                        _current.value?.let { prefs.edit().putBoolean("no_coded_$it", true).apply() }
+                    }
+                    codedAskedAt = 0L
                     closeGatt()
                     if (users > 0) { _phase.value = Phase.SEARCHING; searchSince = System.currentTimeMillis() }
                 } else try { g.close() } catch (_: Exception) {}
@@ -254,12 +280,35 @@ class LevelBle(private val ctx: Context) {
                 g.writeDescriptor(cccd)
             }
             val cmd = svc.getCharacteristic(CMD)
+            main.post { if (gatt === g) cmdChr = cmd }
+        }
+
+        /** Notifications are on: the link is ready. */
+        @SuppressLint("MissingPermission")
+        override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) {
             main.post {
                 if (gatt !== g) return@post
-                cmdChr = cmd
                 _phase.value = Phase.CONNECTED
-                _current.value?.let { prefs.edit().putString(KEY_LAST, it).apply() }
+                val addr = _current.value ?: return@post
+                prefs.edit().putString(KEY_LAST, addr).apply()
+                // Long-range radio mode (BLE 5 Coded, ~4x range) if the phone has it.
+                if (Build.VERSION.SDK_INT >= 26 && adapter?.isLeCodedPhySupported == true && !prefs.getBoolean("no_coded_$addr", false)) {
+                    codedAskedAt = System.currentTimeMillis()
+                    try {
+                        g.setPreferredPhy(BluetoothDevice.PHY_LE_CODED_MASK, BluetoothDevice.PHY_LE_CODED_MASK, BluetoothDevice.PHY_OPTION_S8)
+                    } catch (_: Exception) {}
+                }
+                main.removeCallbacks(rssiPoll)
+                main.postDelayed(rssiPoll, 1500)
             }
+        }
+
+        override fun onPhyUpdate(g: BluetoothGatt, txPhy: Int, rxPhy: Int, status: Int) {
+            main.post { if (gatt === g) _longRange.value = status == BluetoothGatt.GATT_SUCCESS && txPhy == BluetoothDevice.PHY_LE_CODED }
+        }
+
+        override fun onReadRemoteRssi(g: BluetoothGatt, rssi: Int, status: Int) {
+            if (status == BluetoothGatt.GATT_SUCCESS) main.post { if (gatt === g) _linkRssi.value = rssi }
         }
 
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {

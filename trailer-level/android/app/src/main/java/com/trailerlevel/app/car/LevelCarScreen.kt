@@ -50,6 +50,7 @@ class LevelCarScreen(car: CarContext) : Screen(car) {
 
     private fun view() = LevelView.of(ble.reading.value, ble.phase.value, ble.displayName(ble.current.value))
     private fun signature() = view().signature() + ble.phase.value + ble.current.value + ble.nearby.value.size +
+        ((ble.linkRssi.value ?: 0) < -88) +
         view().roll?.let { (it * 10).toInt() } + "/" + view().pitch?.let { (it * 10).toInt() }
 
     override fun onGetTemplate(): Template {
@@ -59,6 +60,9 @@ class LevelCarScreen(car: CarContext) : Screen(car) {
         v.message?.let { pane.addRow(Row.Builder().setTitle(it).build()) }
         pane.addRow(Row.Builder().setTitle(v.wheelLine()).apply { if (v.live) addText(v.wheelDetail()) }.build())
         pane.addRow(Row.Builder().setTitle(v.hitchLine()).apply { if (v.live) addText(v.hitchDetail()) }.build())
+        ble.linkRssi.value?.takeIf { it < -88 }?.let {
+            pane.addRow(Row.Builder().setTitle("Weak Bluetooth signal ($it dBm)").build())
+        }
         if (carContext.carAppApiLevel >= 4) pane.setImage(CarIcon.Builder(IconCompat.createWithBitmap(bubble(v))).build())
 
         if (ble.phase.value == LevelBle.Phase.NO_PERMISSION) {
