@@ -35,11 +35,11 @@ jobs:
           key: pio-6.1.19-trailer-${{ hashFiles('trailer-level/firmware/platformio.ini') }}
       - run: pip install "platformio==6.1.19"
       - name: Build firmware
-        run: pio run -d trailer-level/firmware
+        run: pio run -d trailer-level/firmware -e trailer-level -e trailer-level-esp32
       - uses: actions/upload-artifact@v4
         with:
           name: trailer-level-firmware
-          path: trailer-level/firmware/.pio/build/trailer-level/firmware.bin
+          path: trailer-level/firmware/.pio/build/*/firmware.bin
 
   app:
     runs-on: ubuntu-latest

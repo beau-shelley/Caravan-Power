@@ -19,10 +19,21 @@
 #include "Leveling.h"
 
 // ------------------------------------------------------------------ pins
-// GPIO 2, 8 and 9 are boot-strapping pins on the C3, so the sensor uses 5/6.
+#if CONFIG_IDF_TARGET_ESP32C3
+// ESP32-C3 SuperMini. GPIO 2, 8 and 9 are boot-strapping pins, so the sensor uses 5/6.
 static constexpr int PIN_SDA = 5;
 static constexpr int PIN_SCL = 6;
-static constexpr int PIN_LED = 8;  // SuperMini blue LED, on when LOW
+static constexpr int PIN_LED = 8;  // blue LED
+static constexpr bool LED_ON = LOW;
+static constexpr esp_power_level_t TX_POWER = ESP_PWR_LVL_P18;  // +18 dBm
+#else
+// Classic ESP32 DevKit (WROOM-32, 30 pin): standard I2C pins, better PCB antenna.
+static constexpr int PIN_SDA = 21;
+static constexpr int PIN_SCL = 22;
+static constexpr int PIN_LED = 2;  // blue LED
+static constexpr bool LED_ON = HIGH;
+static constexpr esp_power_level_t TX_POWER = ESP_PWR_LVL_P9;   // +9 dBm, the classic ESP32's maximum
+#endif
 
 // Bluetooth service, used by the Trailer Level app and web/trailer-level.html. Different from the
 // caravan hub's level service so the two never get mixed up.
@@ -131,13 +142,14 @@ static void bleBegin() {
   char name[24];
   snprintf(name, sizeof(name), "Trailer Level %02X%02X", (unsigned)((mac >> 32) & 0xFF), (unsigned)((mac >> 40) & 0xFF));
   NimBLEDevice::init(name);
-  // Full power (+18 dBm, was +3): the phone may be in the car's cab with the
-  // sensor at the back of the trailer. Costs ~20 mA more from the USB port.
-  NimBLEDevice::setPower(ESP_PWR_LVL_P18, ESP_BLE_PWR_TYPE_DEFAULT);
-  NimBLEDevice::setPower(ESP_PWR_LVL_P18, ESP_BLE_PWR_TYPE_ADV);
-  NimBLEDevice::setPower(ESP_PWR_LVL_P18, ESP_BLE_PWR_TYPE_SCAN);
+  // Full power: the phone may be in the car's cab with the sensor at the back
+  // of the trailer. Costs ~20 mA more from the USB port.
+  NimBLEDevice::setPower(TX_POWER, ESP_BLE_PWR_TYPE_DEFAULT);
+  NimBLEDevice::setPower(TX_POWER, ESP_BLE_PWR_TYPE_ADV);
+  NimBLEDevice::setPower(TX_POWER, ESP_BLE_PWR_TYPE_SCAN);
   // The app asks for the BLE 5 long-range (Coded) radio mode once connected if
-  // the phone supports it; the C3's radio accepts that by itself.
+  // the phone supports it. The C3 accepts it; the classic ESP32 (Bluetooth 4.2)
+  // just stays on the normal mode, which the app handles.
   NimBLEServer *srv = NimBLEDevice::createServer();
   srv->setCallbacks(new ServerCb());
   srv->advertiseOnDisconnect(true);
@@ -220,14 +232,16 @@ static void led(uint32_t now) {
   if (!gSensorOk) on = (now / 150) % 2;
   else if (gConnected) on = true;
   else on = (now % 2000) < 60;
-  digitalWrite(PIN_LED, on ? LOW : HIGH);
+  digitalWrite(PIN_LED, on ? LED_ON : !LED_ON);
 }
 
 void setup() {
   pinMode(PIN_LED, OUTPUT);
-  digitalWrite(PIN_LED, HIGH);
+  digitalWrite(PIN_LED, !LED_ON);
   Serial.begin(115200);
+#if ARDUINO_USB_CDC_ON_BOOT
   Serial.setTxTimeoutMs(0);  // never wait for a PC: it's usually on a power-only plug
+#endif
   esp_task_wdt_init(10, true);  // restart if anything ever hangs
   esp_task_wdt_add(nullptr);
   loadSettings();

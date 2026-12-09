@@ -54,7 +54,7 @@ port: that connects two 5 V supplies together.
 
 ```
 cd trailer-level/firmware
-pio run -t upload        # SuperMini's own USB-C to the PC
+pio run -e trailer-level -t upload        # SuperMini: its own USB-C to the PC
 pio device monitor       # optional: shows "[level] MPU-6050 found"
 ```
 If the upload can't find the board, hold **BOOT**, tap **RESET**, release BOOT, retry.
@@ -95,6 +95,26 @@ all sizes are at the top in `P`. Measure your parts and change them if needed.
   wiring: SDA D3/GPIO5, SCL D4/GPIO6) with its external antenna stuck on the
   outside of the case; it has no blue status LED.
 
+## Classic ESP32 version (bigger box, better range)
+
+If the SuperMini's range isn't enough, use a classic **ESP32 DevKit** (30 pin,
+WROOM-32, e.g. the spare hub boards). Its PCB antenna reaches further. It is
+Bluetooth 4.2, so the app just skips the long-range mode. Same app, same
+calibration, same "Trailer Level XXXX" naming.
+
+- Flash: `pio run -e trailer-level-esp32 -t upload`
+- Wiring: 4 female-female jumper wires, no soldering (GY-521 VCC to 3V3, GND to
+  GND, SCL to D22, SDA to D21). Blue LED (D2) works the same as on the dongle.
+- Power: a short USB cable from the trailer's USB port to the DevKit.
+- Box: `stl/trailer-level-esp32-base.stl` + `-lid.stl`, 62 x 56 x 36 mm with
+  two screw tabs. The DevKit sits pins-up on four pegs through its holes
+  (measured 44.6 x 23.7 apart), and the GY-521 sticks into the floor pocket
+  beside it with foam tape. Screw the box down firmly: if it can move, the
+  level reading moves with it. Sizes are in `enclosure_esp32.py`.
+
+![esp32 box](enclosure/renders/esp32-2-inside.png)
+![esp32 wiring](enclosure/renders/esp32-0-wiring.png)
+
 ## Phone app
 
 Install **Trailer Level** on the phone: on the repo's GitHub **Releases** page
@@ -126,6 +146,15 @@ in drive/park, and Android Auto may cut detail while moving.
 
 The page `web/trailer-level.html` (Chrome on Android, `?demo` for a preview)
 does the same as the phone app without installing anything, as a backup.
+
+### How it knows front from side to side
+
+The sensor only feels which way gravity pulls, in its own tilted frame.
+1. **Set level** (trailer level): that direction becomes "straight down".
+2. **Learn front**: lifting the jockey wheel tips the trailer nose-up, and the
+   only direction the reading moves is along the trailer, so the sensor now
+   knows which way is front. Side to side is simply square to that.
+Without step 2 it guesses that the board's long edge points forward.
 
 ### Calibrate once (it is stored in the dongle)
 
