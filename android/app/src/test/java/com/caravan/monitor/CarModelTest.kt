@@ -46,3 +46,23 @@ class CarModelTest {
         assertEquals(CarModel.signature(a), CarModel.signature(a.copy(dataAt = 2)))
     }
 }
+
+class CarLevelTest {
+    @Test fun notLiveShowsNoAngles() {
+        val rows = CarLevel.rows(LevelData(online = true, zeroed = true, roll = 2.0, pitch = 1.0), live = false)
+        assertEquals(1, rows.size)
+        assertFalse(rows.any { it.title.any(Char::isDigit) || it.text.any(Char::isDigit) })
+    }
+
+    @Test fun adviceMatchesLevelPage() {
+        val l = LevelData(online = true, zeroed = true, roll = -1.0, pitch = 0.1)
+        val rows = CarLevel.rows(l, live = true)
+        assertEquals("Left wheel: up ${l.wheelMm} mm", rows[0].title)
+        assertEquals("✓ Jockey level", rows[1].title)
+    }
+
+    @Test fun levelSaysSo() {
+        val rows = CarLevel.rows(LevelData(online = true, zeroed = true), live = true)
+        assertTrue(rows[2].title.startsWith("Level."))
+    }
+}
