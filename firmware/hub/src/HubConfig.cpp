@@ -63,6 +63,9 @@ void HubConfig::toJson(JsonObject o) const {
     j["addr"] = v.addr;
     j["key"] = v.key;
   }
+  JsonObject vs = o["vicShunt"].to<JsonObject>();
+  vs["addr"] = vicShunt.addr;
+  vs["key"] = vicShunt.key;
   JsonObject inv = o["inv"].to<JsonObject>();
   inv["mode"] = inverter.mode;
   inv["pulse"] = inverter.pulseMs;
@@ -161,6 +164,11 @@ void HubConfig::fromJson(JsonObjectConst o) {
     victron[i].src = j["src"] | victron[i].src;
     if (j["addr"].is<const char *>()) copyStr(victron[i].addr, sizeof(victron[i].addr), j["addr"]);
     if (j["key"].is<const char *>()) copyStr(victron[i].key, sizeof(victron[i].key), j["key"]);
+  }
+  JsonObjectConst vs = o["vicShunt"];
+  if (!vs.isNull()) {
+    if (vs["addr"].is<const char *>()) copyStr(vicShunt.addr, sizeof(vicShunt.addr), vs["addr"]);
+    if (vs["key"].is<const char *>()) copyStr(vicShunt.key, sizeof(vicShunt.key), vs["key"]);
   }
   JsonObjectConst inv = o["inv"];
   if (!inv.isNull()) {

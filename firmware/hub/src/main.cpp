@@ -48,6 +48,7 @@ static SwitchedOutput gInverter;
 static AirconIr gAircon;
 static bool gBmproOn = false;
 static bool gVictronBleOn = false;
+static bool gShuntLive = false;  // SmartShunt heard in the last 15 s
 static cv::NmeaParser gGps;
 static bool gGpsOn = false;
 static uint32_t gGpsFixMs = 0;
@@ -131,6 +132,20 @@ static void startSolar(int i) {
       Serial.printf("[victron] solar %d: no valid key yet - add it in the dashboard Setup tab\n", i + 1);
   }
 }
+// SmartShunt over Bluetooth: preferred battery source while it's live.
+static void startShunt() {
+  const VictronCfg &v = gConfig.vicShunt;
+  if (!v.key[0]) {
+    if (gVictronBleOn) gVictronBle.setShunt("", "");
+    return;
+  }
+  if (!gVictronBleOn) {
+    gVictronBle.begin();
+    gVictronBleOn = true;
+  }
+  if (!gVictronBle.setShunt(v.addr, v.key)) Serial.println("[victron] shunt: saved key isn't valid");
+}
+
 static uint32_t gBmproPumpSince[cv::NUM_PUMPS] = {};
 static bool gBmproPumpTripped[cv::NUM_PUMPS] = {};
 
@@ -490,13 +505,32 @@ void hub::handleCommand(JsonObjectConst cmd, Source src, JsonDocument &reply) {
     if (src == SRC_CLOUD) gConfig.meta.remoteControl = rc;
     applyOutputConfig();
     startHeater();
+    startShunt();
     configChanged();
     reply["t"] = "ok";
 
   // ---------------- Victron Bluetooth
   } else if (!strcmp(c, "victron_set")) {
     // {"c":"victron_set","i":0,"key":"<32 hex>","addr":"aa:bb:..","src":0}
+    // i = 3 (cv::NUM_SOLAR) is the SmartShunt; an empty key removes it.
     int i = cmd["i"] | -1;
+    if (i == cv::NUM_SOLAR) {
+      VictronCfg &v = gConfig.vicShunt;
+      char key[33], addr[18];
+      snprintf(key, sizeof(key), "%s", cmd["key"] | (const char *)v.key);
+      snprintf(addr, sizeof(addr), "%s", cmd["addr"] | (const char *)v.addr);
+      uint8_t k[16];
+      if (key[0] && !cv::victronKeyFromHex(key, k))
+        return replyErr(reply, "Key must be the 32 hex characters from VictronConnect");
+      if (addr[0] && strlen(addr) != 17) return replyErr(reply, "address must look like aa:bb:cc:dd:ee:ff");
+      if (!key[0]) addr[0] = 0;
+      memcpy(v.key, key, sizeof(v.key));
+      memcpy(v.addr, addr, sizeof(v.addr));
+      configChanged();
+      startShunt();
+      reply["t"] = "ok";
+      return;
+    }
     if (i < 0 || i >= cv::NUM_SOLAR) return replyErr(reply, "bad controller");
     VictronCfg &v = gConfig.victron[i];
     uint8_t src = cmd["src"] | v.src;
@@ -923,6 +957,7 @@ void setup() {
   }
   gNotify.begin();
   for (int i = 0; i < cv::NUM_SOLAR; i++) startSolar(i);
+  startShunt();
   if (gConfig.victron[GPS_SHARES_SOLAR].src != SOLAR_VEDIRECT) {  // the shared UART is free for a GPS
     GPS_SERIAL.begin(9600, SERIAL_8N1, PIN_GPS_RX, PIN_GPS_TX);
     gGpsOn = true;
@@ -988,6 +1023,42 @@ static void serialCommands() {
     }
     line = "";
     tooLong = false;
+  }
+}
+
+// Victron SmartShunt: when it's live its volts, amps, % and time left
+// replace the BMPRO's (or the INA226's). The chargers stay as they are, so
+// the derived load is chargers - SmartShunt net. Silent for 15 s -> back to
+// the configured source on the next loop.
+static void smartShuntLoop() {
+  bool was = gShuntLive;
+  cv::VictronBattery vb;
+  uint32_t seq = 0;
+  gShuntLive = gVictronBleOn && gConfig.vicShunt.key[0] && gVictronBle.pollShunt(vb, seq);
+  if (gShuntLive != was) {
+    Serial.printf("[bat] SmartShunt %s\n", gShuntLive ? "live - using it for the battery" : "silent - back to the usual source");
+    stateChanged();
+  }
+  if (!gShuntLive) {
+    // The other source refills these on its next reading; until then, none.
+    if (was && gState.bat.source == cv::BAT_SRC_VICTRON) gState.bat.online = false;
+    return;
+  }
+  static uint32_t lastSeq = 0;
+  cv::Battery &b = gState.bat;
+  b.online = true;
+  b.source = cv::BAT_SRC_VICTRON;
+  b.v = vb.v;
+  b.a = vb.a;
+  if (seq != lastSeq || !was) {
+    lastSeq = seq;
+    gShunt.follow(gState, vb.v, vb.a, millis(), vb.soc, vb.ttgMin);
+  }
+  // The BMPRO's charger figure goes stale (not zero) when its battery
+  // reading stops; never carry an old one into the load sum.
+  if (gBmproOn && !gConfig.bat.chargerShunt) {
+    float c = gBmpro.solarA();
+    b.chargerA = c > 0 ? c : 0;
   }
 }
 
@@ -1068,8 +1139,10 @@ void loop() {
       gBmpro.loop(gState, bat, gConfig.tankSource == TANK_BMPRO, pumps);
       float v, a, bmproSoc;
       uint32_t ms;
-      if (bat && gBmpro.takeBattery(v, a, ms, bmproSoc)) gShunt.feed(gState, v, a, ms, bmproSoc);
+      // While the SmartShunt is live the hub's counter follows it instead.
+      if (bat && gBmpro.takeBattery(v, a, ms, bmproSoc) && !gShuntLive) gShunt.feed(gState, v, a, ms, bmproSoc);
     }
+    smartShuntLoop();
     // The BMPRO's solar input is the roof panels: show it as the first solar
     // controller unless a Victron is set up and online in that slot.
     {
@@ -1101,7 +1174,8 @@ void loop() {
     // Mains chargers have no sensor: whatever charge the BMPRO and Victrons
     // don't explain is theirs. Runs every loop, after the battery drivers, so
     // chargeA / loadA always include it. Uses the BMPRO load figure when known.
-    gAcCharge.update(gState, now, demo::kOn ? demo::loadA() : gBmproOn ? gBmpro.loadA() : -1);
+    // With the SmartShunt live the load is derived (chargers - its net).
+    gAcCharge.update(gState, now, demo::kOn ? demo::loadA() : gShuntLive ? -1 : gBmproOn ? gBmpro.loadA() : -1);
     checkShunt(now);
 
     static uint32_t nextEval = 0;

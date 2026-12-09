@@ -300,6 +300,23 @@ void BatteryShunt::feed(cv::State &s, float v, float a, uint32_t sampleMs, float
   persist(lastSavedSoc_ < 0);
 }
 
+void BatteryShunt::follow(cv::State &s, float v, float a, uint32_t sampleMs, float shuntSoc, int32_t shuntTtgMin) {
+  soc_.update(v, a, sampleMs);
+  if (shuntSoc >= 0) {
+    soc_.setSoc(shuntSoc);
+    seeded_ = bootSynced_ = true;
+  }
+  float dt = avgPrimed_ ? (sampleMs - lastFeedMs_) / 1000.0f : 10;
+  avgA_ += (a - avgA_) * (dt >= 10 ? 1 : dt / 10);
+  avgPrimed_ = true;
+  lastFeedMs_ = sampleMs;
+  s.bat.soc = soc_.soc();
+  // The SmartShunt only gives time left while discharging; charging uses
+  // the hub's time-to-full from the same %.
+  s.bat.ttgMin = a < 0 && shuntTtgMin >= 0 ? shuntTtgMin : soc_.timeToGoMin(avgA_);
+  persist();
+}
+
 void BatteryShunt::poll(cv::State &s, uint32_t nowMs) {
   if (nowMs - lastMs_ < 200) return;
   lastMs_ = nowMs;
