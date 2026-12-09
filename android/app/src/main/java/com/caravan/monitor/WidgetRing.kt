@@ -17,11 +17,14 @@ import android.graphics.SweepGradient
  */
 object WidgetRing {
     /** [netFrac] -1..1: inner arc for the net current, clockwise (charging) or anticlockwise (discharging), in [netArgb]. */
-    fun bitmap(context: Context, sizeDp: Int, pct: Int, argb: Long, live: Boolean, netFrac: Double = 0.0, netArgb: Long = 0): Bitmap {
-        val px = (sizeDp * context.resources.displayMetrics.density).toInt().coerceIn(32, 300)
+    fun bitmap(context: Context, sizeDp: Int, pct: Int, argb: Long, live: Boolean, netFrac: Double = 0.0, netArgb: Long = 0): Bitmap =
+        bitmapPx((sizeDp * context.resources.displayMetrics.density).toInt().coerceIn(32, 300), sizeDp >= 70, pct, argb, live, netFrac, netArgb)
+
+    /** The same ring at an exact pixel size (the Android Auto screen). [thin]: the big ring's thinner stroke. */
+    fun bitmapPx(px: Int, thin: Boolean, pct: Int, argb: Long, live: Boolean, netFrac: Double = 0.0, netArgb: Long = 0): Bitmap {
         val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        val sw = px * (if (sizeDp >= 70) 0.10f else 0.12f)
+        val sw = px * (if (thin) 0.10f else 0.12f)
         val r = RectF(sw / 2 + 1, sw / 2 + 1, px - sw / 2 - 1, px - sw / 2 - 1)
         val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE; strokeWidth = sw
