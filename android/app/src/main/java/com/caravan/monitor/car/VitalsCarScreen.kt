@@ -6,14 +6,10 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
-import android.text.SpannableString
-import android.text.Spanned
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
 import androidx.car.app.model.Action
-import androidx.car.app.model.CarColor
 import androidx.car.app.model.CarIcon
-import androidx.car.app.model.ForegroundCarColorSpan
 import androidx.car.app.model.Pane
 import androidx.car.app.model.PaneTemplate
 import androidx.car.app.model.Row
@@ -79,25 +75,17 @@ class VitalsCarScreen(car: CarContext) : Screen(car) {
         val pane = Pane.Builder()
         for (r in CarModel.rows(v)) {
             val row = Row.Builder().setTitle(r.title)
-            if (r.text.isNotEmpty()) row.addText(colored(r.text, r.color))
+            if (r.text.isNotEmpty()) row.addText(carColored(r.text, r.color))
             pane.addRow(row.build())
         }
         if (carContext.carAppApiLevel >= 4) {
             pane.setImage(CarIcon.Builder(IconCompat.createWithBitmap(ring(v))).build())
         }
+        // The caravan's level (hub tilt sensor) on its own screen; Back returns here.
+        pane.addAction(Action.Builder().setTitle("Level").setOnClickListener {
+            screenManager.push(LevelCarScreen(carContext))
+        }.build())
         return PaneTemplate.Builder(pane.build()).setTitle("Caravan").setHeaderAction(Action.APP_ICON).build()
-    }
-
-    /** Text in one of the car's own colours (the car keeps them readable in day and night mode). */
-    private fun colored(s: String, argb: Long): CharSequence {
-        val c = when (argb) {
-            WidgetColors.LIME -> CarColor.GREEN
-            WidgetColors.ALARM, WidgetColors.CRIT -> CarColor.RED
-            WidgetColors.WARN, WidgetColors.GAS -> CarColor.YELLOW
-            WidgetColors.WATER -> CarColor.BLUE
-            else -> return s
-        }
-        return SpannableString(s).apply { setSpan(ForegroundCarColorSpan.create(c), 0, s.length, Spanned.SPAN_INCLUSIVE_EXCLUSIVE) }
     }
 
     /** The widget's battery ring with the % in the middle ("--" when not live). */
