@@ -182,7 +182,10 @@ void updatePower() {
   else setText(bpRows[4], "%.1f A", s.bat.chargerA);
   if (s.bat.shuntOk) setText(bpRows[5], "%.1f A", s.bat.loadA);
   else setText(bpRows[5], "--");
-  setText(bpRows[6], "%s", s.bat.source == cv::BAT_SRC_BMPRO ? "BMPRO" : s.bat.source == cv::BAT_SRC_SHUNT ? "Shunt" : "None");
+  setText(bpRows[6], "%s", s.bat.source == cv::BAT_SRC_BMPRO     ? "BMPRO"
+                     : s.bat.source == cv::BAT_SRC_SHUNT   ? "Shunt"
+                     : s.bat.source == cv::BAT_SRC_VICTRON ? "SmartShunt"
+                                                           : "None");
 }
 
 // ================================================================ WATER

@@ -23,6 +23,18 @@ struct Slot {
 };
 Slot gSlots[cv::NUM_SOLAR];
 
+struct ShuntSlot {
+  bool configured = false;
+  char addr[18] = {};
+  uint8_t key[16] = {};
+  cv::VictronBattery bat;
+  uint32_t lastMs = 0;
+  uint32_t packets = 0;
+  uint32_t lastLogMs = 0;
+};
+ShuntSlot gShunt;
+constexpr int8_t SHUNT_SLOT = cv::NUM_SOLAR;  // "slot" in victron_seen
+
 struct SeenDev {
   char addr[18];
   uint16_t model;
@@ -72,6 +84,27 @@ void onAdvert(const ble::Advert &a) {
                       addr, tmp.batV, tmp.batA, tmp.pvW, tmp.yieldTodayKwh, tmp.cs, a.rssi);
       }
       break;
+    }
+  }
+
+  if (adv.record == cv::VREC_BATTERY_MONITOR && gShunt.configured && adv.keyCheck == gShunt.key[0] &&
+      (!gShunt.addr[0] || !strcasecmp(gShunt.addr, addr))) {
+    uint8_t dec[32];
+    size_t n = 0;
+    cv::VictronBattery b;
+    if (cv::victronDecrypt(adv, gShunt.key, dec, n) && cv::victronDecodeBattery(dec, n, b) && b.v >= 8 &&
+        b.v <= 70) {
+      portENTER_CRITICAL(&gLock);
+      gShunt.bat = b;
+      gShunt.lastMs = millis();
+      gShunt.packets++;
+      portEXIT_CRITICAL(&gLock);
+      matched = SHUNT_SLOT;
+      if (!gShunt.lastLogMs || millis() - gShunt.lastLogMs >= 10000) {
+        gShunt.lastLogMs = millis();
+        Serial.printf("[victron] shunt %s: %.2f V %.2f A, %.1f%%, %ld min left, rssi %d\n", addr, b.v, b.a, b.soc,
+                      (long)b.ttgMin, a.rssi);
+      }
     }
   }
 
@@ -129,6 +162,28 @@ bool VictronBleRx::setDevice(int i, const char *addr, const char *keyHex) {
   return ok;
 }
 
+bool VictronBleRx::setShunt(const char *addr, const char *keyHex) {
+  uint8_t key[16];
+  bool ok = keyHex && keyHex[0] && cv::victronKeyFromHex(keyHex, key);
+  portENTER_CRITICAL(&gLock);
+  gShunt.configured = ok;
+  if (ok) memcpy(gShunt.key, key, 16);
+  strncpy(gShunt.addr, addr ? addr : "", 17);
+  gShunt.addr[17] = 0;
+  gShunt.lastMs = 0;
+  portEXIT_CRITICAL(&gLock);
+  return ok;
+}
+
+bool VictronBleRx::pollShunt(cv::VictronBattery &out, uint32_t &seq) {
+  portENTER_CRITICAL(&gLock);
+  bool fresh = gShunt.configured && gShunt.lastMs && millis() - gShunt.lastMs < 15000;
+  if (fresh) out = gShunt.bat;
+  seq = gShunt.packets;
+  portEXIT_CRITICAL(&gLock);
+  return fresh;
+}
+
 void VictronBleRx::poll(int i, cv::Solar &out) {
   portENTER_CRITICAL(&gLock);
   const Slot &s = gSlots[i];
@@ -157,7 +212,9 @@ String VictronBleRx::seen() const {
     snprintf(buf, sizeof(buf),
              "%s{\"addr\":\"%s\",\"model\":\"0x%04X\",\"type\":\"%s\",\"rssi\":%d,\"slot\":%d,\"age\":%lu}",
              i ? "," : "", copy[i].addr, copy[i].model,
-             copy[i].record == cv::VREC_SOLAR_CHARGER ? "solar" : "other", copy[i].rssi, copy[i].slot,
+             copy[i].record == cv::VREC_SOLAR_CHARGER     ? "solar"
+             : copy[i].record == cv::VREC_BATTERY_MONITOR ? "shunt"
+                                                          : "other", copy[i].rssi, copy[i].slot,
              (unsigned long)((millis() - copy[i].lastMs) / 1000));
     out += buf;
   }

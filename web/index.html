@@ -555,7 +555,7 @@ function render() {
   $("#batA").textContent = netOk ? `${b.a > 0 ? "+" : ""}${b.a.toFixed(1)} A` : "-- A";
   $("#batA").style.color = !netOk ? "var(--text)" : b.a > 0.2 ? "var(--charge)" : b.a < -0.2 ? "var(--load)" : "var(--text)";
   $("#ttg").textContent = batteryText(b);
-  $("#batSrc").textContent = b.src === 2 ? "Source: BMPRO" : b.src === 1 ? "Source: shunt" : "";
+  $("#batSrc").textContent = b.src === 3 ? "Source: SmartShunt" : b.src === 2 ? "Source: BMPRO" : b.src === 1 ? "Source: shunt" : "";
 
   // Solar in amps (charge current into the battery), roof + portable.
   const solA = S.sol.reduce((a, x) => a + (x.on ? x.ba : 0), 0);

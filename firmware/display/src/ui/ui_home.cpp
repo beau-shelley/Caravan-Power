@@ -304,7 +304,9 @@ void updateHome() {
       if (s.bat.ttgMin < 0) setText(lTtg, "idle");
       else setText(lTtg, "%s\nto %s", buf, chg ? "full" : "empty");
     }
-    setText(lSrc, "%s", s.bat.source == cv::BAT_SRC_BMPRO ? "BMPRO" : "shunt");
+    setText(lSrc, "%s", s.bat.source == cv::BAT_SRC_BMPRO     ? "BMPRO"
+                       : s.bat.source == cv::BAT_SRC_VICTRON ? "SmartShunt"
+                                                             : "shunt");
   } else {
     lv_arc_set_value(arcSoc, 0);
     setText(lSoc, "--%%");

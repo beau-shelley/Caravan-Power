@@ -117,6 +117,30 @@ bool victronDecodeSolar(const uint8_t *d, size_t len, Solar &s) {
   return true;
 }
 
+bool victronDecodeBattery(const uint8_t *d, size_t len, VictronBattery &b) {
+  if (len < 15) return false;  // SoC ends at bit 118
+  auto bits = [d](int start, int n) {
+    uint32_t v = 0;
+    for (int i = 0; i < n; i++)
+      if (d[(start + i) / 8] & (1u << ((start + i) % 8))) v |= 1u << i;
+    return v;
+  };
+  uint16_t ttg = (uint16_t)bits(0, 16);
+  int16_t v = (int16_t)bits(16, 16);
+  uint32_t a = bits(66, 22);
+  uint32_t used = bits(88, 20);
+  uint32_t soc = bits(108, 10);
+  if (v == 0x7FFF || a == 0x3FFFFF) return false;  // "not available"
+  b.v = v / 100.0f;
+  int32_t sa = (a & 0x200000) ? (int32_t)a - 0x400000 : (int32_t)a;  // 22-bit sign
+  b.a = sa / 1000.0f;
+  b.alarm = (uint16_t)bits(32, 16);
+  b.ttgMin = ttg == 0xFFFF ? -1 : ttg;
+  b.consumedAh = used == 0xFFFFF ? 0 : used / 10.0f;
+  b.soc = soc == 0x3FF || soc > 1000 ? -1 : soc / 10.0f;
+  return true;
+}
+
 bool victronKeyFromHex(const char *hex, uint8_t key[16]) {
   int n = 0, hi = -1;
   for (const char *p = hex; p && *p; p++) {

@@ -103,6 +103,7 @@ struct HubConfig {
   PumpCfg pumps[cv::NUM_PUMPS];
   InverterCfg inverter;
   VictronCfg victron[cv::NUM_SOLAR];
+  VictronCfg vicShunt;  // SmartShunt (Bluetooth only); "" key = none
   LevelCfg level;
   LocationCfg location;
   HeaterCfg heater;

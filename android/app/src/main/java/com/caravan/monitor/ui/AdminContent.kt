@@ -57,6 +57,8 @@ import com.caravan.monitor.Secure
 
 private val SLEEP_OPTIONS = listOf(10, 20, 30, 60, 300, 900, 1800, 3600, 0)
 private val MAC = Regex("^([0-9a-f]{2}:){5}[0-9a-f]{2}$")
+/** The hub's victron_set slot for the SmartShunt (after the three solar slots). */
+private const val SHUNT_SLOT = 3
 
 /** What the hub (or the phone) found when asked: filled in from the hub's replies. */
 data class AdminFinds(
@@ -186,11 +188,12 @@ fun AdminContent(
         }
 
         // ---------------------------------------------------------------- victron
-        SectionCard("Victron solar controllers", Accent.solar) {
-            Hint("In VictronConnect open each controller, then cog > Product info > Instant readout via Bluetooth: " +
+        SectionCard("Victron solar and SmartShunt", Accent.solar) {
+            Hint("In VictronConnect open each controller (and the SmartShunt), then cog > Product info > Instant readout via Bluetooth: " +
                 "turn it on, tap Show next to Instant readout details, and copy the encryption key here. " +
                 "The address is optional.")
             val vicAddr = remember(meta.solarNames.size) { mutableStateListOf(*Array(meta.solarNames.size) { "" }) }
+            val shuntAddr = remember { mutableStateOf("") }
             meta.solarNames.forEachIndexed { i, name ->
                 Spacer(Modifier.height(10.dp))
                 Text(name, fontWeight = FontWeight.SemiBold)
@@ -209,6 +212,31 @@ fun AdminContent(
                     key = ""
                 }, enabled = connected && keyClean.length == 32 && addrOk) { Text("Save $name") }
             }
+            // SmartShunt: slot 3 on the hub. While it's live it's the battery
+            // source (volts, amps, % and time left); otherwise the BMPRO is.
+            Spacer(Modifier.height(10.dp))
+            Text("SmartShunt", fontWeight = FontWeight.SemiBold)
+            Hint("Used for the battery whenever it's heard; the BMPRO takes over if it goes quiet.")
+            run {
+                var key by remember { mutableStateOf("") }
+                var addr by shuntAddr
+                val keyClean = key.filter { it.isDigit() || it.lowercaseChar() in 'a'..'f' }
+                val addrOk = addr.isBlank() || MAC.matches(addr.trim().lowercase())
+                OutlinedTextField(key, { key = it.trim() }, label = { Text("Encryption key (32 characters)") }, singleLine = true,
+                    isError = key.isNotEmpty() && keyClean.length != 32,
+                    supportingText = { Text("${keyClean.length} / 32") },
+                    modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(addr, { addr = it.trim() }, label = { Text("Bluetooth address (optional)") }, singleLine = true,
+                    placeholder = { Text("aa:bb:cc:dd:ee:ff") }, isError = !addrOk, modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        cmd("victron_set", "i" to SHUNT_SLOT, "key" to keyClean.lowercase(), "addr" to addr.trim().lowercase())
+                        key = ""
+                    }, enabled = connected && keyClean.length == 32 && addrOk) { Text("Save SmartShunt") }
+                    OutlinedButton(onClick = { cmd("victron_set", "i" to SHUNT_SLOT, "key" to "", "addr" to "") },
+                        enabled = connected) { Text("Remove") }
+                }
+            }
             Spacer(Modifier.height(10.dp))
             FilledTonalButton(onClick = { cmd("victron_seen") }, enabled = connected) { Text("Find nearby") }
             finds.victron?.let { list ->
@@ -216,8 +244,9 @@ fun AdminContent(
                 list.forEach { d ->
                     Spacer(Modifier.height(6.dp))
                     Text("${d.type.ifBlank { "Victron" }}  ${d.addr}  ${d.rssi} dBm", style = MaterialTheme.typography.bodySmall)
-                    if (d.slot >= 0) Text("Decoding as ${meta.solarNames.getOrElse(d.slot) { "?" }}",
+                    if (d.slot >= 0) Text("Decoding as ${if (d.slot == SHUNT_SLOT) "SmartShunt" else meta.solarNames.getOrElse(d.slot) { "?" }}",
                         color = Accent.battery, style = MaterialTheme.typography.bodySmall)
+                    else if (d.type == "shunt") TextButton(onClick = { shuntAddr.value = d.addr }) { Text("Use for SmartShunt") }
                     else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         meta.solarNames.forEachIndexed { i, n ->
                             TextButton(onClick = { vicAddr[i] = d.addr }) { Text("Use for $n") }

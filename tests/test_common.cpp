@@ -453,6 +453,46 @@ static void testVictronBle() {
   memcpy(other, mfg, sizeof(mfg));
   other[0] = 0x4C;
   CHECK(!victronParseAdvert(other, sizeof(other), adv));
+
+  // SmartShunt battery record, bit-packed by hand: 2 days 3 h to go, 13.21 V,
+  // -12.345 A, 45.6 Ah used, 87.3 %.
+  {
+    uint8_t rec[16] = {};
+    int pos = 0;
+    auto put = [&](uint32_t v, int n) {
+      for (int i = 0; i < n; i++, pos++)
+        if (v & (1u << i)) rec[pos / 8] |= (uint8_t)(1u << (pos % 8));
+    };
+    put(3060, 16);
+    put(1321, 16);
+    put(0, 16);
+    put(0, 16);
+    put(3, 2);
+    put((uint32_t)(-12345) & 0x3FFFFF, 22);
+    put(456, 20);
+    put(873, 10);
+    VictronBattery b;
+    CHECK(victronDecodeBattery(rec, sizeof(rec), b));
+    NEAR(b.v, 13.21f, 0.001f);
+    NEAR(b.a, -12.345f, 0.0005f);
+    NEAR(b.soc, 87.3f, 0.01f);
+    NEAR(b.consumedAh, 45.6f, 0.01f);
+    CHECK(b.ttgMin == 3060);
+    // Charging: no time to go, and an unsynchronised SoC is "unknown".
+    memset(rec, 0, sizeof(rec));
+    pos = 0;
+    put(0xFFFF, 16);
+    put(1388, 16);
+    put(0, 32);
+    put(3, 2);
+    put(20500, 22);
+    put(0, 20);
+    put(0x3FF, 10);
+    CHECK(victronDecodeBattery(rec, sizeof(rec), b));
+    NEAR(b.a, 20.5f, 0.0005f);
+    CHECK(b.ttgMin == -1 && b.soc < 0);
+    CHECK(!victronDecodeBattery(rec, 10, b));
+  }
 }
 
 static void testBleSensors() {

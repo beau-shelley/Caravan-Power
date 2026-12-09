@@ -48,6 +48,18 @@ bool victronParseAdvert(const uint8_t *mfg, size_t len, VictronAdvert &out);
 bool victronDecrypt(const VictronAdvert &adv, const uint8_t key[16], uint8_t *out, size_t &outLen);
 // Solar charger record -> Solar (PV voltage is not in the broadcast: pvV = -1).
 bool victronDecodeSolar(const uint8_t *dec, size_t len, Solar &s);
+// Battery monitor record (SmartShunt, BMV): little-endian bit fields
+//   16 time to go (min, 0xFFFF n/a) | 16 V (0.01, signed) | 16 alarm | 16 aux
+//    2 aux type | 22 A (0.001, signed) | 20 consumed Ah (0.1) | 10 SoC (0.1 %)
+struct VictronBattery {
+  float v = 0;
+  float a = 0;           // + charging / - discharging
+  float soc = -1;        // %, -1 = not synchronised yet
+  int32_t ttgMin = -1;   // the shunt's own time to go (discharging only), -1 = n/a
+  float consumedAh = 0;
+  uint16_t alarm = 0;
+};
+bool victronDecodeBattery(const uint8_t *dec, size_t len, VictronBattery &b);
 // "0a1b2c..." (32 hex chars, spaces/colons ignored) -> 16-byte key.
 bool victronKeyFromHex(const char *hex, uint8_t key[16]);
 

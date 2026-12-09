@@ -69,6 +69,10 @@ class BatteryShunt {
   void poll(cv::State &s, uint32_t nowMs);
   // A battery reading from the BMPRO. bmproSoc: its own %, or -1.
   void feed(cv::State &s, float v, float a, uint32_t sampleMs, float bmproSoc);
+  // A SmartShunt reading (preferred over the BMPRO). Its % (-1 = not yet
+  // synchronised) and time left win; the hub's own counter follows its %, so
+  // a fall-back to the BMPRO carries on from the same number.
+  void follow(cv::State &s, float v, float a, uint32_t sampleMs, float shuntSoc, int32_t shuntTtgMin);
   void setSoc(float pct) {
     soc_.setSoc(pct);
     seeded_ = true;

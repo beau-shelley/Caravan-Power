@@ -39,7 +39,9 @@ struct Solar {
   bool viaBmpro = false;      // hub only: filled from the BMPRO's own solar input (not a Victron)
 };
 
-enum BatterySource : uint8_t { BAT_SRC_NONE = 0, BAT_SRC_SHUNT = 1, BAT_SRC_BMPRO = 2 };
+// BAT_SRC_VICTRON: a Victron SmartShunt over Bluetooth, used ahead of the
+// configured source whenever it's live.
+enum BatterySource : uint8_t { BAT_SRC_NONE = 0, BAT_SRC_SHUNT = 1, BAT_SRC_BMPRO = 2, BAT_SRC_VICTRON = 3 };
 // Battery bank size (set on the phone). Default: 3 x 135 Ah lithium.
 constexpr float BAT_CAP_DEFAULT_AH = 405;
 constexpr float BAT_CAP_MIN_AH = 20;
