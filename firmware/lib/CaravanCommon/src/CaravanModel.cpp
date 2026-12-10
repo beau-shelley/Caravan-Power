@@ -623,6 +623,7 @@ void metaToJson(const Meta &m, JsonObject o) {
   o["rc"] = m.remoteControl;
   o["tcal"] = m.tankCal;
   o["ss"] = m.screenSleepSec;
+  o["led"] = m.statusLed;
   o["sc"] = m.secCodeSet;
   o["ls"] = m.locSrc;
   o["ln"] = m.locName;
@@ -649,6 +650,8 @@ void metaFromJson(Meta &m, JsonObjectConst o) {
   m.remoteControl = o["rc"] | m.remoteControl;
   m.tankCal = o["tcal"] | m.tankCal;
   m.screenSleepSec = o["ss"] | m.screenSleepSec;
+  m.statusLed = o["led"] | m.statusLed;
+  if (m.statusLed > LED_ON) m.statusLed = LED_OFF;
   m.secCodeSet = o["sc"] | m.secCodeSet;
   m.locSrc = o["ls"] | m.locSrc;
   if (o["ln"].is<const char *>()) copyStr(m.locName, sizeof(m.locName), o["ln"]);

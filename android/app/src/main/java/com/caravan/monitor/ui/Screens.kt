@@ -250,7 +250,7 @@ private fun AdminLoginDialog(onDismiss: () -> Unit, onOk: () -> Unit) {
 }
 
 /** Commands whose answer changes the names/settings in "meta": ask for a fresh copy after them. */
-private val META_CMDS = setOf("battery_set", "display_set", "remote_control", "secure_code", "location_set", "heater_set", "victron_set", "temp_set", "sensor_assign")
+private val META_CMDS = setOf("battery_set", "display_set", "led_set", "remote_control", "secure_code", "location_set", "heater_set", "victron_set", "temp_set", "sensor_assign")
 
 @Composable
 fun AdminScreen(snack: SnackbarHostState, onBack: () -> Unit, onOpenAlerts: () -> Unit, onOpenLevel: () -> Unit) {

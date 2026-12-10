@@ -493,6 +493,13 @@ void hub::handleCommand(JsonObjectConst cmd, Source src, JsonDocument &reply) {
     gConfig.meta.screenSleepSec = (uint16_t)sleep;
     configChanged();
     cv::metaToJson(gConfig.meta, reply.to<JsonObject>());
+  } else if (!strcmp(c, "led_set")) {
+    // Hub's on-board status light: 0 off, 1 red flash on alarms only, 2 full status.
+    long led = cmd["led"] | -1L;
+    if (led < cv::LED_OFF || led > cv::LED_ON) return replyErr(reply, "led must be 0-2");
+    gConfig.meta.statusLed = (uint8_t)led;
+    configChanged();
+    cv::metaToJson(gConfig.meta, reply.to<JsonObject>());
   } else if (!strcmp(c, "config_get")) {
     // Whole saved config, e.g. to back it up over USB before an uploadfs
     // (which wipes /config.json) and put it back with config_set. USB only:
@@ -817,13 +824,19 @@ static void buzzerLoop(uint32_t now) {
 // On-board RGB LED (WS2812) as a status light, S3 hub only:
 //   red flashing = an unacknowledged alarm or the theft alarm (fast in the
 //   entry delay), green = cloud connected, orange = Wi-Fi only, blue = no Wi-Fi.
+// Set from the phone (meta.statusLed): off (default), alarms only, or full status.
 static void statusLedLoop(uint32_t now) {
 #ifdef PIN_STATUS_LED
   uint8_t r = 0, g = 0, b = 0;
+  uint8_t mode = gConfig.meta.statusLed;
   uint8_t sec = gState.sec.mode;
-  if (sec == cv::SEC_ENTRY || sec == cv::SEC_TRIGGERED || gAlerts.anyUnackedAlarm()) {
+  if (mode == cv::LED_OFF) {
+    // dark
+  } else if (sec == cv::SEC_ENTRY || sec == cv::SEC_TRIGGERED || gAlerts.anyUnackedAlarm()) {
     bool on = sec == cv::SEC_ENTRY ? (now % 500) < 250 : (now % 1000) < 500;
     r = on ? 40 : 0;
+  } else if (mode == cv::LED_ALARM) {
+    // dark unless there's an alarm
   } else if (gState.cloud) {
     g = 25;
   } else if (gState.wifi) {

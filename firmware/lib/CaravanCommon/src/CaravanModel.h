@@ -270,6 +270,9 @@ bool ensureTheftRule(RuleSet &rs);
 
 // ---------------------------------------------------------------- metadata
 // Slow-changing names/labels, sent on connect and whenever they change.
+// Hub's on-board RGB status light.
+enum LedMode : uint8_t { LED_OFF = 0, LED_ALARM = 1, LED_ON = 2 };  // off / red flash on alarms only / full status
+
 struct Meta {
   char solarName[NUM_SOLAR][16] = {"Roof", "Portable 1", "Portable 2"};
   char tempName[NUM_TEMPS][16] = {"Inside", "Outside", "Fridge"};
@@ -284,6 +287,7 @@ struct Meta {
   bool tankCal = false;  // true when tanks are wired taps that need calibrating
   bool secCodeSet = false;  // a disarm code is set for the touchscreen (set from the phone)
   uint16_t screenSleepSec = 300;  // touchscreen dims after this many idle seconds, 0 = never (set from the phone)
+  uint8_t statusLed = LED_OFF;  // hub's on-board status light (LedMode, set from the phone); off by default, too bright in the van
   char fw[16] = "1.0.0";
 };
 void levelToJson(const Level &l, JsonObject o);

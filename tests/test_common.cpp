@@ -327,11 +327,20 @@ static void testJsonRoundTrip() {
   CHECK(m2.acPresetCount == 2 && strcmp(m2.acPresetName[1], "Heat 20") == 0);
   CHECK(strcmp(m2.tankName[2], "Grey") == 0);
   CHECK(m2.screenSleepSec == 0);
+  CHECK(m2.statusLed == LED_OFF);
   Meta m3;  // an older hub that doesn't send "ss" keeps the default
   JsonDocument old;
   deserializeJson(old, R"({"t":"meta","rc":true})");
   metaFromJson(m3, old.as<JsonObjectConst>());
   CHECK(m3.screenSleepSec == 300);
+  CHECK(m3.statusLed == LED_OFF);  // status light off unless chosen on the phone
+  Meta m4;
+  m4.statusLed = LED_ALARM;
+  JsonDocument ld;
+  metaToJson(m4, ld.to<JsonObject>());
+  Meta m5;
+  metaFromJson(m5, ld.as<JsonObjectConst>());
+  CHECK(m5.statusLed == LED_ALARM);
 }
 
 static void testSoc() {

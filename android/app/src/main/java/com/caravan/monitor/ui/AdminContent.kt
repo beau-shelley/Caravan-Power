@@ -55,6 +55,8 @@ import com.caravan.monitor.Meta
 import com.caravan.monitor.Place
 import com.caravan.monitor.Secure
 
+/** Hub status light modes, by led_set value. */
+private val LED_OPTIONS = listOf("Off", "Alarms only (red flash)", "On (status colours)")
 private val SLEEP_OPTIONS = listOf(10, 20, 30, 60, 300, 900, 1800, 3600, 0)
 private val MAC = Regex("^([0-9a-f]{2}:){5}[0-9a-f]{2}$")
 /** The hub's victron_set slot for the SmartShunt (after the three solar slots). */
@@ -357,6 +359,13 @@ fun AdminContent(
                 Picker(sleepLabel(meta.screenSleepSec),
                     (SLEEP_OPTIONS + meta.screenSleepSec).distinct().sortedBy { if (it == 0) Int.MAX_VALUE else it }.map { it to sleepLabel(it) }) {
                     cmd("display_set", "sleep" to it)
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            if (meta.statusLed >= 0) {
+                Text("Hub status light", style = MaterialTheme.typography.labelMedium, color = Accent.muted)
+                Picker(LED_OPTIONS.getOrElse(meta.statusLed) { "Off" }, LED_OPTIONS.mapIndexed { i, s -> i to s }) {
+                    cmd("led_set", "led" to it)
                 }
                 Spacer(Modifier.height(8.dp))
             }
