@@ -67,7 +67,7 @@ class LevelCarScreen(car: CarContext) : Screen(car) {
         if (carContext.carAppApiLevel >= 4) {
             pane.setImage(CarIcon.Builder(IconCompat.createWithBitmap(bubble(l, live && l.online))).build())
         }
-        return PaneTemplate.Builder(pane.build()).setTitle("Level").setHeaderAction(Action.BACK).build()
+        return PaneTemplate.Builder(pane.build()).setTitle(CarLevel.title(l, live)).setHeaderAction(Action.BACK).build()
     }
 
     /** Top view of the van (hitch at the top); the bubble floats to the HIGH side. Rings at 1, 2, 3°. */

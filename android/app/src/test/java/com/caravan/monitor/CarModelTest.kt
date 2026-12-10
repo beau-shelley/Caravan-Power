@@ -10,12 +10,12 @@ class CarModelTest {
         val v = WidgetView(water = WidgetTile("Fresh"), inside = WidgetTile("Inside"), fridge = WidgetTile("Fridge"))
             .blanked(lastAt = 0, now = 0)
         val rows = CarModel.rows(v)
-        assertEquals(4, rows.size)
+        assertEquals(2, rows.size)
         assertEquals("Battery --", rows[0].title)
         assertEquals("", rows[0].text)
         assertEquals("Fresh --  ·  Gas --", rows[1].title)
-        assertEquals("Inside --  ·  Fridge --", rows[2].title)
-        assertEquals("No connection", rows[3].title)
+        assertEquals("Inside --  ·  Fridge --", rows[1].text)
+        assertEquals("Caravan · No connection", CarModel.title(v))
         assertFalse(rows.any { it.title.any(Char::isDigit) || it.text.any(Char::isDigit) })
     }
 
@@ -29,16 +29,13 @@ class CarModelTest {
         assertEquals("Battery 78%  ·  +12.4 A", rows[0].title)
         assertEquals("Charging  ·  Full in 1 h 20 min", rows[0].text)
         assertEquals("Water 60%  ·  Gas 45%", rows[1].title)
-        assertEquals("Inside 21°  ·  Fridge 3.4°", rows[2].title)
-        assertEquals("Live · 2:34 pm", rows[3].title)
+        assertEquals("Inside 21°  ·  Fridge 3.4°", rows[1].text)
+        assertEquals("Caravan · Live 2:34 pm", CarModel.title(v))
     }
 
-    @Test fun alertsTakeTheStatusRow() {
+    @Test fun alertsTakeTheTitle() {
         val v = WidgetView(live = true, status = "Live · 2:34 pm", alerts = "2 alerts", alertColor = WidgetColors.ALARM)
-        val r = CarModel.rows(v)[3]
-        assertTrue(r.title.contains("2 alerts"))
-        assertEquals("Live · 2:34 pm", r.text)
-        assertEquals(WidgetColors.ALARM, r.color)
+        assertEquals("Caravan · ⚠ 2 alerts", CarModel.title(v))
     }
 
     @Test fun signatureIgnoresDataTime() {
@@ -62,7 +59,8 @@ class CarLevelTest {
     }
 
     @Test fun levelSaysSo() {
-        val rows = CarLevel.rows(LevelData(online = true, zeroed = true), live = true)
-        assertTrue(rows[2].title.startsWith("Level."))
+        val l = LevelData(online = true, zeroed = true)
+        assertEquals(2, CarLevel.rows(l, live = true).size)
+        assertTrue(CarLevel.title(l, live = true).startsWith("Level ✓"))
     }
 }
