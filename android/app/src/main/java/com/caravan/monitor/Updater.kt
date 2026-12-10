@@ -28,6 +28,7 @@ import java.util.concurrent.TimeUnit
  * repository that the user pastes into Setup. It stays on the phone.
  */
 class Updater(private val context: Context, private val prefs: Prefs) {
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val http = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -76,7 +77,8 @@ class Updater(private val context: Context, private val prefs: Prefs) {
                         _info.value = UpdateInfo(UpdState.UP_TO_DATE, current, latest?.build ?: current)
                     } else {
                         assetId = latest.assetId
-                        _info.value = UpdateInfo(UpdState.AVAILABLE, current, latest.build, latest.notes)
+                        _info.value = UpdateInfo(UpdState.AVAILABLE, current, latest.build, latest.notes,
+                            message = if (installedAsPlay()) ANDROID_AUTO_NOTE else "")
                     }
                 }
             } catch (e: Exception) {
@@ -84,6 +86,19 @@ class Updater(private val context: Context, private val prefs: Prefs) {
             }
         }
     }
+
+    /**
+     * True when this copy was installed marked as from Google Play (by the PC script
+     * android/tools/install-android-auto.cmd), which Android Auto needs before it shows
+     * the app. Updating from inside the app can't keep that mark (Android only lets the
+     * Play Store set it), so the update screen says so.
+     */
+    private fun installedAsPlay(): Boolean = try {
+        val pm = context.packageManager
+        val by = if (Build.VERSION.SDK_INT >= 30) pm.getInstallSourceInfo(context.packageName).installingPackageName
+            else @Suppress("DEPRECATION") pm.getInstallerPackageName(context.packageName)
+        by == "com.android.vending"
+    } catch (_: Exception) { false }
 
     /** Downloads the newer build, then opens Android's install screen. */
     fun download() {
@@ -155,6 +170,8 @@ class Updater(private val context: Context, private val prefs: Prefs) {
     data class Release(val build: Int, val assetId: Long, val notes: String)
 
     companion object {
+        const val ANDROID_AUTO_NOTE = "Updating here removes Caravan from Android Auto. To keep it in the car, " +
+            "update from the PC instead: plug in the phone and run install-android-auto.cmd."
         private val TAG = Regex("""^app-build-(\d+)$""")
 
         /** The highest-numbered "app-build-<n>" release that has an APK attached. Pure, for tests. */
