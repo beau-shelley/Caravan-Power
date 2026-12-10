@@ -1,7 +1,8 @@
 # Installs the newest Caravan app build on the phone (plugged in by USB) marked as
 # from Google Play, so Android Auto shows it. Keeps the app's settings (no uninstall).
 # Run install-android-auto.cmd (double-click) rather than this file directly.
-$ErrorActionPreference = 'Stop'
+# 'Continue': Windows PowerShell 5 treats adb's stderr output as an error under 'Stop'.
+$ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $repo = 'beau-shelley/Caravan-Power'
@@ -18,21 +19,21 @@ if (-not $adb) {
     $adb = Join-Path $work 'platform-tools\adb.exe'
     if (-not (Test-Path $adb)) {
         $zip = Join-Path $work 'platform-tools.zip'
-        Invoke-WebRequest 'https://dl.google.com/android/repository/platform-tools-latest-windows.zip' -OutFile $zip
-        Expand-Archive $zip -DestinationPath $work -Force
+        Invoke-WebRequest 'https://dl.google.com/android/repository/platform-tools-latest-windows.zip' -OutFile $zip -ErrorAction Stop
+        Expand-Archive $zip -DestinationPath $work -Force -ErrorAction Stop
     }
 }
 Write-Host "adb: $adb"
 
 # 2. Newest app build from GitHub releases.
 Step 'Downloading the newest Caravan app'
-$rels = Invoke-RestMethod "https://api.github.com/repos/$repo/releases?per_page=30" -Headers @{ 'User-Agent' = 'caravan-install' }
+$rels = Invoke-RestMethod "https://api.github.com/repos/$repo/releases?per_page=30" -Headers @{ 'User-Agent' = 'caravan-install' } -ErrorAction Stop
 $rel = $rels | Where-Object { $_.tag_name -like 'app-build-*' } |
     Sort-Object { [int]($_.tag_name -replace 'app-build-', '') } -Descending | Select-Object -First 1
 $asset = $rel.assets | Where-Object { $_.name -like '*.apk' } | Select-Object -First 1
 if (-not $asset) { throw 'No app build found on GitHub.' }
 $apk = Join-Path $work $asset.name
-if (-not (Test-Path $apk)) { Invoke-WebRequest $asset.browser_download_url -OutFile $apk }
+if (-not (Test-Path $apk)) { Invoke-WebRequest $asset.browser_download_url -OutFile $apk -ErrorAction Stop }
 Write-Host "$($rel.tag_name): $($asset.name)"
 
 # 3. Phone.
@@ -41,7 +42,7 @@ Write-Host 'Plug the phone in by USB. On the phone: Settings > Developer options
 Write-Host 'If the phone asks "Allow USB debugging?", tick "Always allow" and tap Allow.'
 & $adb start-server | Out-Null
 while ($true) {
-    $state = (& $adb get-state 2>$null)
+    $state = (cmd /c "`"$adb`" get-state 2>nul")
     if ($state -eq 'device') { break }
     $list = (& $adb devices) -join ' '
     if ($list -match 'unauthorized') { Write-Host '  ...waiting for you to tap Allow on the phone' }
