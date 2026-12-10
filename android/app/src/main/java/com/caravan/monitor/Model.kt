@@ -205,6 +205,8 @@ data class Meta(
     val locName: String = "",
     /** Tank senders can be calibrated on the hub (false when the levels come from the BMPRO). */
     val tankCal: Boolean = false,
+    /** Hub status light: 0 off, 1 alarms only, 2 full status; -1 if the hub firmware doesn't support it yet. */
+    val statusLed: Int = -1,
 ) {
     companion object {
         fun parse(o: JSONObject): Meta {
@@ -222,6 +224,7 @@ data class Meta(
                 locSrc = o.optInt("ls"),
                 locName = o.optString("ln"),
                 tankCal = o.optBoolean("tcal"),
+                statusLed = o.optInt("led", -1),
             )
         }
     }

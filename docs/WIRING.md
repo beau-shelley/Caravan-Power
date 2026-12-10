@@ -90,7 +90,7 @@ Whole system (hub, level sensor, RS485 module, display and power):
 | 5 | IR LED driver | transistor base via 1 kΩ |
 | 6 | IR receiver | TSOP38238 OUT (powered from 3V3) |
 | 7 | Buzzer | transistor base via 1 kΩ |
-| 48 or 38 | Status light | the board's own RGB LED (nothing to wire): red flashing = alarm, green = cloud connected, orange = Wi-Fi only, blue = no Wi-Fi |
+| 48 or 38 | Status light | the board's own RGB LED (nothing to wire). Off by default; set in the app (Admin > Touchscreen > Hub status light) to Alarms only (red flashing) or On: red flashing = alarm, green = cloud connected, orange = Wi-Fi only, blue = no Wi-Fi |
 | 39 | GPS RX | GPS module TX (optional; shares UART2 with the VE.Direct #2 fallback) |
 | 40 | GPS TX | GPS module RX (optional, not needed) |
 

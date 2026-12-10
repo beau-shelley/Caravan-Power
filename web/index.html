@@ -299,6 +299,8 @@ pre { white-space:pre-wrap; font-size:12px; background:var(--tile); padding:10px
           <select id="dispSleep" style="width:140px"><option value="10">10 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option>
             <option value="60">1 min</option><option value="300">5 min</option><option value="900">15 min</option><option value="1800">30 min</option>
             <option value="3600">1 hour</option><option value="0">Never</option></select></div>
+        <div class="row between" style="padding:6px 0"><label for="hubLed" style="font-size:15px; color:var(--text)">Hub status light</label>
+          <select id="hubLed" style="width:140px"><option value="0">Off</option><option value="1">Alarms only</option><option value="2">On</option></select></div>
         <p class="muted small" style="margin:2px 0 6px">It dims right down when idle. The first touch only wakes it, so you can't press a button by accident.</p>
         <div class="row between" style="padding:6px 0"><span>Allow control from the cloud dashboard<br><span class="muted small">Only changeable on the caravan Wi-Fi or the display.</span></span>
           <label class="sw"><input type="checkbox" id="rcSw" aria-label="Allow remote control"><i></i></label></div>
@@ -701,6 +703,8 @@ function renderMeta() {
     if (![...sel.options].some((o) => +o.value === META.ss)) sel.add(new Option(META.ss < 60 ? `${META.ss} seconds` : `${Math.round(META.ss / 60)} min`, META.ss));
     sel.value = META.ss;
   }
+  $("#hubLed").closest(".row").classList.toggle("hidden", META.led === undefined);
+  if (META.led !== undefined) $("#hubLed").value = META.led;
   if (document.activeElement !== $("#batCap")) $("#batCap").value = Math.round(META.cap);
   $("#batCapInfo").textContent = META.cap > 600 ? "Bigger than the BMPRO can handle (600 Ah), so the hub's own count is the one to trust." : "";
   $("#secCodeInfo").textContent = META.sc ? "A code is set." : "No code yet: anyone at the display can disarm.";
@@ -914,6 +918,7 @@ function demoTransport() {
     } else if (c.c === "rule_del") onMessage({ t:"rules", rules: RULES.filter((x) => x.id !== c.id) });
     else if (c.c === "rules_reset") onMessage({ t:"rules", rules: defaults });
     else if (c.c === "display_set") onMessage({ t:"meta", ss: c.sleep });
+    else if (c.c === "led_set") onMessage({ t:"meta", led: c.led });
     else if (c.c === "battery_set") { onMessage({ t:"meta", cap: c.cap }); toast("Saved"); }
     else if (c.c === "soc_set") { st.bat.soc = c.soc; onMessage(st); toast("Battery set to 100%"); }
     else if (c.c === "remote_control") onMessage({ t:"meta", rc: c.on });
@@ -1071,6 +1076,7 @@ $("#bmConnect").onclick = () => send({ c:"bmpro_connect", addr: $("#bmAddr").val
 
 // caravan display settings (kept on the hub, so the display never has to be touched)
 $("#dispSleep").onchange = (e) => send({ c:"display_set", sleep:+e.target.value });
+$("#hubLed").onchange = (e) => send({ c:"led_set", led:+e.target.value });
 $("#rcSw").onchange = (e) => send({ c:"remote_control", on:e.target.checked });
 
 // rules editor
