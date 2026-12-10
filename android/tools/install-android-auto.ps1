@@ -42,7 +42,7 @@ Write-Host 'Plug the phone in by USB. On the phone: Settings > Developer options
 Write-Host 'If the phone asks "Allow USB debugging?", tick "Always allow" and tap Allow.'
 & $adb start-server | Out-Null
 while ($true) {
-    $state = (cmd /c "`"$adb`" get-state 2>nul")
+    $state = (& $adb get-state 2>$null)
     if ($state -eq 'device') { break }
     $list = (& $adb devices) -join ' '
     if ($list -match 'unauthorized') { Write-Host '  ...waiting for you to tap Allow on the phone' }
