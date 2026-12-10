@@ -27,7 +27,7 @@ import com.caravan.monitor.WidgetRing
 import com.caravan.monitor.WidgetView
 
 /**
- * The car screen: the home-screen widget's vitals as four rows plus the battery ring.
+ * The car screen: the home-screen widget's vitals as two rows plus the battery ring.
  * Holds the app's hub connection while it's on the car screen (like the app being open)
  * and lets go when it isn't. Checks every 2 s and only redraws when something changed.
  * Anything not live shows "--", exactly as the widget does.
@@ -85,7 +85,7 @@ class VitalsCarScreen(car: CarContext) : Screen(car) {
         pane.addAction(Action.Builder().setTitle("Level").setOnClickListener {
             screenManager.push(LevelCarScreen(carContext))
         }.build())
-        return PaneTemplate.Builder(pane.build()).setTitle("Caravan").setHeaderAction(Action.APP_ICON).build()
+        return PaneTemplate.Builder(pane.build()).setTitle(CarModel.title(v)).setHeaderAction(Action.APP_ICON).build()
     }
 
     /** The widget's battery ring with the % in the middle ("--" when not live). */

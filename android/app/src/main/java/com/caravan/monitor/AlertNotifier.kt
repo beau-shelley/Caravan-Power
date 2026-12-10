@@ -12,6 +12,11 @@ import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import android.content.ComponentName
+import androidx.car.app.model.CarColor
+import androidx.car.app.notification.CarAppExtender
+import androidx.car.app.notification.CarPendingIntent
+import com.caravan.monitor.car.CaravanCarAppService
 import androidx.core.content.ContextCompat
 import com.caravan.monitor.ui.MainActivity
 
@@ -111,7 +116,27 @@ class AlertNotifier(private val context: Context) {
             )
             b.addAction(0, "Acknowledge", ack)
         }
+        if (sev >= Severity.WARN) {
+            // Android Auto: warnings and alarms pop up over Waze/Spotify; tapping opens Caravan on the car screen.
+            try { b.extend(carExtender(title, text, sev, withAck)) } catch (_: Exception) {}
+        }
         try { nm.notify(id, b.build()) } catch (_: SecurityException) {}
+    }
+
+    private fun carExtender(title: String, text: String, sev: Int, withAck: Boolean): CarAppExtender {
+        val car = CarAppExtender.Builder()
+            .setContentTitle(title)
+            .setContentText(text)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setImportance(NotificationManagerCompat.IMPORTANCE_HIGH)
+            .setContentIntent(CarPendingIntent.getCarApp(
+                context, 42, Intent().setComponent(ComponentName(context, CaravanCarAppService::class.java)), 0))
+        if (sev >= Severity.ALARM) car.setColor(CarColor.RED)
+        if (withAck) car.addAction(R.drawable.ic_notification, "Acknowledge", PendingIntent.getBroadcast(
+            context, 2, Intent(context, AckReceiver::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        ))
+        return car.build()
     }
 
     fun monitorNotification(text: String) =
