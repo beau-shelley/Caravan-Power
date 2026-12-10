@@ -28,10 +28,6 @@ import java.util.concurrent.TimeUnit
  * repository that the user pastes into Setup. It stays on the phone.
  */
 class Updater(private val context: Context, private val prefs: Prefs) {
-    companion object {
-        const val ANDROID_AUTO_NOTE = "Updating here removes Caravan from Android Auto. To keep it in the car, " +
-            "update from the PC instead: plug in the phone and run install-android-auto.cmd."
-    }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val http = OkHttpClient.Builder()
@@ -174,6 +170,8 @@ class Updater(private val context: Context, private val prefs: Prefs) {
     data class Release(val build: Int, val assetId: Long, val notes: String)
 
     companion object {
+        const val ANDROID_AUTO_NOTE = "Updating here removes Caravan from Android Auto. To keep it in the car, " +
+            "update from the PC instead: plug in the phone and run install-android-auto.cmd."
         private val TAG = Regex("""^app-build-(\d+)$""")
 
         /** The highest-numbered "app-build-<n>" release that has an APK attached. Pure, for tests. */
