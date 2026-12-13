@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Settings
@@ -32,8 +33,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
 /**
- * Bottom navigation: Home, Climate, Alerts (with a count of unacknowledged
- * alerts), Level, Setup. Tab numbers stay Home 0, Alerts 1, Setup 2, Climate 3, Level 4.
+ * Bottom navigation: Home, Power, Climate, Level, Alerts (with a count of unacknowledged
+ * alerts), Setup. Tab numbers stay Home 0, Alerts 1, Setup 2, Climate 3, Level 4, Power 5.
  */
 @OptIn(ExperimentalMaterial3Api::class) // BadgedBox is experimental in older Material 3
 @Composable
@@ -61,6 +62,8 @@ fun AppScaffold(
             NavigationBar(containerColor = Color.Transparent, windowInsets = WindowInsets(0, 0, 0, 0)) {
                 NavigationBarItem(colors = itemColors, selected = tab == 0, onClick = { onTab(0) },
                     icon = { Icon(Icons.Filled.Home, null) }, label = { Text("Home") })
+                NavigationBarItem(colors = itemColors, selected = tab == 5, onClick = { onTab(5) },
+                    icon = { Icon(Icons.Filled.Bolt, null) }, label = { Text("Power") })
                 NavigationBarItem(colors = itemColors, selected = tab == 3, onClick = { onTab(3) },
                     icon = { Icon(Icons.Filled.Thermostat, null) }, label = { Text("Climate") })
                 NavigationBarItem(colors = itemColors, selected = tab == 4, onClick = { onTab(4) },

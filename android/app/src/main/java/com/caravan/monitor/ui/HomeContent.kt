@@ -482,9 +482,9 @@ fun GasBottle(pct: Double?, modifier: Modifier = Modifier) {
 /** "Thu 26 Nov" for the Home header. */
 private fun todayText(): String = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.ENGLISH))
 
-private fun ttgText(a: Double, ttg: Int): String = when {
+internal fun ttgText(a: Double, ttg: Int): String = when {
     ttg < 0 -> if (a > 0.3) "Charging" else "Idle"
     a > 0 -> "Full in ${hm(ttg)}"
     else -> "${hm(ttg)} left at this load"
 }
-private fun hm(min: Int) = if (min >= 60) "${min / 60} h ${min % 60} min" else "$min min"
+internal fun hm(min: Int) = if (min >= 60) "${min / 60} h ${min % 60} min" else "$min min"

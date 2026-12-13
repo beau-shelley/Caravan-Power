@@ -13,10 +13,27 @@ data class Battery(
     // BMPRO and Victrons don't explain. acOn = bulk mains charging detected.
     val acA: Double = 0.0, val acOn: Boolean = false,
     val chargeA: Double = 0.0,  // total charge coming in (solar + BMPRO + mains)
-)
+    /** Where the battery numbers come from: 0 none, 1 wired shunt, 2 BMPRO (retired), 3 Victron SmartShunt. */
+    val src: Int = 0,
+) {
+    companion object {
+        fun sourceName(src: Int) = when (src) { 1 -> "Shunt"; 2 -> "BMPRO"; 3 -> "Victron SmartShunt"; else -> "None" }
+    }
+}
 
 // a = charge current into the battery (what the app shows); w = panel watts.
-data class Solar(val on: Boolean, val w: Double, val yieldKwh: Double, val peakW: Double, val err: Int, val a: Double = 0.0)
+// cs = charge state (VE.Direct numbering, see [chargeStateName]); pv = panel volts, -1 when not
+// reported (Bluetooth); bv = battery volts at the controller.
+data class Solar(val on: Boolean, val w: Double, val yieldKwh: Double, val peakW: Double, val err: Int, val a: Double = 0.0,
+                 val cs: Int = 0, val pv: Double = -1.0, val bv: Double = 0.0) {
+    companion object {
+        /** Same names as the touchscreen (CaravanModel.cpp chargeStateName). */
+        fun chargeStateName(cs: Int) = when (cs) {
+            0 -> "Off"; 2 -> "Fault"; 3 -> "Bulk"; 4 -> "Absorption"; 5 -> "Float"; 7 -> "Equalise"
+            245 -> "Starting"; 247 -> "Auto EQ"; 252 -> "Ext control"; else -> "Unknown"
+        }
+    }
+}
 data class Temp(val on: Boolean, val c: Double, val lo: Double, val hi: Double, val batt: Int)
 data class Tank(val on: Boolean, val pct: Double)
 data class Pump(val on: Boolean, val lockout: Boolean, val runSec: Int)
@@ -158,9 +175,11 @@ data class HubState(
                     solarA = b.optDouble("sa", 0.0), chargerA = b.optDouble("ca", 0.0), loadA = b.optDouble("load", 0.0),
                     acA = b.optDouble("aca", 0.0), acOn = b.optBoolean("acon"),
                     chargeA = b.optDouble("chg", 0.0),
+                    src = b.optInt("src"),
                 ),
                 sol = o.optJSONArray("sol").objects().map {
-                    Solar(it.optBoolean("on"), it.optDouble("w", 0.0), it.optDouble("yt", 0.0), it.optDouble("mx", 0.0), it.optInt("err"), it.optDouble("ba", 0.0))
+                    Solar(it.optBoolean("on"), it.optDouble("w", 0.0), it.optDouble("yt", 0.0), it.optDouble("mx", 0.0), it.optInt("err"), it.optDouble("ba", 0.0),
+                        it.optInt("cs"), it.optDouble("pv", -1.0), it.optDouble("bv", 0.0))
                 },
                 tmp = o.optJSONArray("tmp").objects().map {
                     Temp(it.optBoolean("on"), it.optDouble("c", 0.0), it.optDouble("lo", 0.0), it.optDouble("hi", 0.0), it.optInt("b", -1))

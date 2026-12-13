@@ -66,6 +66,7 @@ private fun App() {
             1 -> AlertsScreen()
             3 -> ClimateScreen(onOpenSetup = { tab = 2 })
             4 -> LevelScreen(snack)
+            5 -> PowerScreen(onOpenSetup = { tab = 2 })
             else -> if (admin && AdminSession.unlocked()) {
                 AdminScreen(snack, onBack = { admin = false }, onOpenAlerts = { tab = 1 }, onOpenLevel = { tab = 4 })
             } else SetupScreen(onOpenAdmin = { admin = true })

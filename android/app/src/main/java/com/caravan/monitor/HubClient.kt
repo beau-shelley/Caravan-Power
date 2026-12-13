@@ -70,6 +70,8 @@ class HubClient(
     /** Replies that aren't state/rules/meta, e.g. {"t":"err","msg":...}. */
     private val _replies = MutableSharedFlow<JSONObject>(extraBufferCapacity = 32)
     val replies: SharedFlow<JSONObject> = _replies
+    /** Last 30 min of solar / load current for the Power tab's chart (live states only). */
+    val history = PowerHistory()
 
     @Volatile private var ws: WebSocket? = null
     @Volatile private var mqtt: MqttWs? = null
@@ -108,6 +110,7 @@ class HubClient(
             if (lastFreshMs > 0) freshGapMs = maxOf(freshGapMs, now - lastFreshMs)
             lastFreshMs = now
             dataAtWall = System.currentTimeMillis()
+            history.add(st, dataAtWall)
             notifier.onLocalState(st, _rules.value, _meta.value)
             usage?.onLive(st, _meta.value)
         } else {
