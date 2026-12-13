@@ -54,6 +54,8 @@ import com.caravan.monitor.ui.AdminContent
 import com.caravan.monitor.ui.AdminFinds
 import com.caravan.monitor.ui.LevelContent
 import com.caravan.monitor.ui.HomeContent
+import com.caravan.monitor.ui.PowerContent
+import com.caravan.monitor.PowerSeries
 import com.caravan.monitor.ui.RuleEditorCard
 import com.caravan.monitor.ui.SetupContent
 import com.caravan.monitor.ui.Surfaces
@@ -129,6 +131,46 @@ val ALERTING = HubState(
     gas = Gas(true, 63.0),
 )
 
+// ---------------------------------------------------------------- Power tab (the van as of 2026-12-13)
+
+val POWER_META = META.copy(solarNames = listOf("Roof", "Portable 1", "Portable 2"), batteryAh = 900)
+
+/** Sunny afternoon off-grid: roof (BMPRO) plus both Victron portables, SmartShunt battery. */
+val POWER_SUN = CHARGING.copy(
+    bat = Battery(on = true, v = 13.46, a = 41.8, soc = 78.0, ttgMin = 260, solarA = 56.4, chargerA = 18.2, loadA = 14.6,
+        chargeA = 56.4, src = 3),
+    sol = listOf(
+        Solar(true, 245.0, 0.0, 0.0, 0, 18.2, cs = 3, bv = 13.46),
+        Solar(true, 452.0, 2.84, 701.0, 0, 32.4, cs = 3, bv = 13.47),
+        Solar(true, 81.0, 1.12, 388.0, 0, 5.8, cs = 4, bv = 13.47),
+    ),
+)
+
+/** On shore power: both mains chargers in bulk, portables in float. */
+val POWER_MAINS = POWER_SUN.copy(
+    bat = Battery(on = true, v = 13.92, a = 104.5, soc = 61.0, ttgMin = 190, solarA = 15.9, chargerA = 6.1, loadA = 9.4,
+        acA = 98.0, acOn = true, chargeA = 113.9, src = 3),
+    sol = listOf(
+        Solar(true, 85.0, 0.0, 0.0, 0, 6.1, cs = 3, bv = 13.92),
+        Solar(true, 72.0, 3.40, 702.0, 0, 5.2, cs = 5, bv = 13.93),
+        Solar(false, 0.0, 0.0, 0.0, 0, 0.0),
+    ),
+)
+
+/** 30 minutes of demo history: solar easing off with a passing cloud, loads with a kettle and the pump. */
+fun demoSeries(gapAt: IntRange? = null): PowerSeries {
+    val n = 180
+    val solar = (0 until n).map { i ->
+        val cloud = if (i in 70..92) 0.45f else 1f
+        (64f - i * 0.04f + 3f * kotlin.math.sin(i / 7f)) * cloud
+    }
+    val load = (0 until n).map { i ->
+        12f + 2.5f * kotlin.math.sin(i / 11f) + (if (i in 120..135) 148f else 0f) + (if (i % 37 in 0..2) 6f else 0f)
+    }
+    fun cut(l: List<Float>) = l.mapIndexed { i, v -> if (gapAt != null && i in gapAt) null else v }
+    return PowerSeries(cut(solar), cut(load))
+}
+
 val SETTINGS = Settings(host = "", user = "admin", pass = "secret", backgroundAlerts = true,
     ntfyServer = "https://ntfy.sh", ntfyTopic = "caravan-alerts-8f3k2", cloudHost = "a1b2c3.ala.asia-southeast1.emqxsl.com", cloudPass = "secret")
 
@@ -202,6 +244,22 @@ fun main() {
     }
     shot("16-home-big-phone", 1000, 480) {
         AppScaffold(0, {}, 0) { HomeContent(CHARGING, META, RULES, CONNECTED, nop, { _, _ -> }, nop, nop) }
+    }
+    shot("20-power-sun", 1240) {
+        AppScaffold(5, {}, 0) { PowerContent(POWER_SUN, POWER_META, CONNECTED, nop, history = demoSeries()) }
+    }
+    shot("21-power-mains", 1380) {
+        AppScaffold(5, {}, 0) { PowerContent(POWER_MAINS, POWER_META, CONNECTED, nop, history = demoSeries(150..179)) }
+    }
+    shot("22-power-no-connection", 1340) {
+        AppScaffold(5, {}, 0) {
+            PowerContent(POWER_SUN, POWER_META, ConnStatus(Conn.OFFLINE, "", "Lost connection, retrying"), nop,
+                age = DataAge(live = false, lastAt = System.currentTimeMillis() - 4 * 60_000, why = "Not connected to the hub"),
+                history = demoSeries(160..179))
+        }
+    }
+    shot("23-power-small-phone", 640, 360) {
+        AppScaffold(5, {}, 0) { PowerContent(POWER_SUN, POWER_META, CONNECTED, nop, history = demoSeries()) }
     }
     shot("2-home-alerts", 840) {
         AppScaffold(0, {}, 2) {

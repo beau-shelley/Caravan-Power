@@ -16,6 +16,7 @@ object Accent {
     val solar = Color(0xFFFFD93B)
     val water = Color(0xFF5CCBFF)
     val mains = Color(0xFF8CC0FF)
+    val load = Color(0xFFFF8A8A)  // loads (chart line, Power tab), same as the touchscreen and web page
     val gas = Color(0xFFFFA35C)
     val heat = Color(0xFFFFA35C)  // diesel heater, same orange as the touchscreen and web page
     val climate = Color(0xFFC4B0FF)

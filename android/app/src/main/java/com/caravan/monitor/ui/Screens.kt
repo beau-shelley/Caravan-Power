@@ -50,6 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.caravan.monitor.BuildConfig
 import com.caravan.monitor.CaravanApp
 import com.caravan.monitor.MonitorService
+import com.caravan.monitor.PowerHistory
 import com.caravan.monitor.Rule
 import com.caravan.monitor.Secure
 import com.caravan.monitor.UpdState
@@ -101,6 +102,20 @@ fun ClimateScreen(onOpenSetup: () -> Unit) {
     val status by hub.status.collectAsStateWithLifecycle()
     val age by hub.age.collectAsStateWithLifecycle()
     ClimateContent(state, meta, status, onHeater = { k, v -> hub.send("heater", k to v) }, onOpenSetup = onOpenSetup, age = age)
+}
+
+@Composable
+fun PowerScreen(onOpenSetup: () -> Unit) {
+    val hub = CaravanApp.instance.hub
+    val state by hub.state.collectAsStateWithLifecycle()
+    val meta by hub.meta.collectAsStateWithLifecycle()
+    val status by hub.status.collectAsStateWithLifecycle()
+    val age by hub.age.collectAsStateWithLifecycle()
+    val outlook by CaravanApp.instance.usage.outlook.collectAsStateWithLifecycle()
+    // The chart only moves every 10 s: read the history again when a new point is due, not every state.
+    val slot = System.currentTimeMillis() / PowerHistory.STEP_MS
+    val history = remember(slot, age.live) { hub.history.series(System.currentTimeMillis()) }
+    PowerContent(state, meta, status, onOpenSetup, age = age, outlook = outlook, history = history)
 }
 
 @Composable
