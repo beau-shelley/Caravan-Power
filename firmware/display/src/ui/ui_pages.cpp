@@ -10,7 +10,10 @@ static lv_obj_t *spName[cv::NUM_SOLAR], *spChip[cv::NUM_SOLAR], *spW[cv::NUM_SOL
 static lv_obj_t *spPv[cv::NUM_SOLAR], *spA[cv::NUM_SOLAR], *spToday[cv::NUM_SOLAR], *spMax[cv::NUM_SOLAR], *spErr[cv::NUM_SOLAR];
 static lv_obj_t *spPvCap[cv::NUM_SOLAR];
 static lv_obj_t *bpRows[7];
-static lv_obj_t *chart;
+static lv_obj_t *chart, *chartCard;
+// Mains (AC chargers) card: only while the hub detects mains charging; the
+// chart card narrows to make room.
+static lv_obj_t *acCard, *acA;
 static lv_chart_series_t *serSolar, *serLoad;
 static uint32_t seenMetaPower = UINT32_MAX;
 
@@ -38,6 +41,7 @@ static void socBtnCb(lv_event_t *) {
 static constexpr int PW_TOP_H = (INNER_H - GAP) * 46 / 100, PW_BOT_H = INNER_H - GAP - PW_TOP_H;
 static constexpr int PW_BOT_Y = GAP + PW_TOP_H + GAP;
 static constexpr int PW_BAT_W = splitW(LARGE ? 37 : 39), PW_CHART_W = INNER_W - GAP - PW_BAT_W;
+static constexpr int PW_AC_W = colW(4), PW_AC_X = GAP + PW_BAT_W + GAP;
 
 static const char *const kSolarCardTitle[] = {"SOLAR CONTROLLER 1", "SOLAR CONTROLLER 2", "SOLAR CONTROLLER 3"};
 static_assert(sizeof(kSolarCardTitle) / sizeof(kSolarCardTitle[0]) == cv::NUM_SOLAR, "one title per controller");
@@ -87,7 +91,14 @@ void buildPower(lv_obj_t *p) {
   lv_obj_t *lb = lv_obj_get_child(btn, 0);
   lv_obj_set_style_text_font(lb, &lv_font_montserrat_12, 0);
 
-  lv_obj_t *cc = card(p, GAP + PW_BAT_W + GAP, PW_BOT_Y, PW_CHART_W, PW_BOT_H, "LAST 30 MIN  -  solar A / load A",
+  acCard = card(p, PW_AC_X, PW_BOT_Y, PW_AC_W, PW_BOT_H, "MAINS CHARGERS", col::MAINS);
+  acA = lbl(acCard, LARGE ? &lv_font_montserrat_48 : &lv_font_montserrat_40, col::MAINS, "-- A");
+  lv_obj_set_pos(acA, 0, 50);
+  lv_obj_t *acNote = lbl(acCard, &lv_font_montserrat_14, col::MUTED, "into the battery\n(after loads)");
+  lv_obj_align(acNote, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+  lv_obj_add_flag(acCard, LV_OBJ_FLAG_HIDDEN);
+
+  lv_obj_t *cc = chartCard = card(p, PW_AC_X, PW_BOT_Y, PW_CHART_W, PW_BOT_H, "LAST 30 MIN  -  solar A / load A",
                      col::SOLAR);
   chart = lv_chart_create(cc);
   lv_obj_set_size(chart, innerOf(PW_CHART_W), innerOf(PW_BOT_H) - 20);
@@ -131,6 +142,17 @@ void updatePower() {
     }
   }
   if (lv_obj_has_flag(lv_obj_get_parent(lv_obj_get_parent(chart)), LV_OBJ_FLAG_HIDDEN)) return;
+
+  bool ac = s.bat.online && s.bat.acOn;
+  if (ac != !lv_obj_has_flag(acCard, LV_OBJ_FLAG_HIDDEN)) {
+    int w = ac ? PW_CHART_W - PW_AC_W - GAP : PW_CHART_W;
+    if (ac) lv_obj_clear_flag(acCard, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(acCard, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_x(chartCard, ac ? PW_AC_X + PW_AC_W + GAP : PW_AC_X);
+    lv_obj_set_width(chartCard, w);
+    lv_obj_set_width(chart, innerOf(w));
+  }
+  if (ac) setText(acA, "%.0f A", s.bat.acA);
 
   if (seenMetaPower != app::metaVer) {
     seenMetaPower = app::metaVer;
