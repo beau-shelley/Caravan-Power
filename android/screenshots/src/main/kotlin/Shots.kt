@@ -260,6 +260,14 @@ fun main() {
                 history = demoSeries(160..179))
         }
     }
+    // Night: nothing charging, so the Solar card is hidden.
+    shot("24-power-night", 1000) {
+        AppScaffold(5, {}, 0) {
+            PowerContent(POWER_SUN.copy(
+                bat = Battery(on = true, v = 13.40, a = -7.1, soc = 99.0, ttgMin = 7500, solarA = 0.0, chargerA = 0.0, loadA = 7.1, src = 3),
+                sol = POWER_SUN.sol.map { it.copy(a = 0.0, w = 0.0, cs = 0) }), POWER_META, CONNECTED, nop, history = demoSeries())
+        }
+    }
     shot("23-power-small-phone", 640, 360) {
         AppScaffold(5, {}, 0) { PowerContent(POWER_SUN, POWER_META, CONNECTED, nop, history = demoSeries()) }
     }
