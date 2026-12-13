@@ -26,6 +26,7 @@ import com.caravan.monitor.Conn
 import com.caravan.monitor.ConnStatus
 import com.caravan.monitor.DataAge
 import com.caravan.monitor.Gas
+import com.caravan.monitor.Ibc
 import com.caravan.monitor.Heater
 import com.caravan.monitor.HubState
 import com.caravan.monitor.Level
@@ -111,6 +112,7 @@ val CHARGING = HubState(
     wx = Weather(true, "Bright", 27.0, 14.0, 31.0, 2),
     net = Net(true, true, "192.168.1.50"),
     gas = Gas(true, 63.0),
+    ibc = Ibc(64.0, 640, 610),  // at the block: the IBC sensor is in range
 )
 
 /** Evening off-grid: battery running down, fridge warm alarm and a warning. */
@@ -359,7 +361,8 @@ fun main() {
         }
     }
     // Admin settings (behind the admin login) and the Level page
-    val adminMeta = META.copy(locSrc = 3, locName = "Yellow Rock NSW", batteryAh = 405, screenSleepSec = 300, secCodeSet = true, tankCal = true)
+    val adminMeta = META.copy(locSrc = 3, locName = "Yellow Rock NSW", batteryAh = 405, screenSleepSec = 300, secCodeSet = true, tankCal = true,
+        ibcEmptyMm = 1250, ibcFullMm = 250, ibcLitres = 1000)
     val adminFinds = AdminFinds(
         places = listOf(Place("Yellow Rock NSW", "2777, Blue Mountains", -33.69, 150.63), Place("Yellow Rock QLD", "4825", -21.5, 140.8)),
         victron = listOf(Found("d4:3a:2c:91:0e:7b", type = "SmartSolar MPPT 100/30", rssi = -64, slot = 0), Found("c8:11:5e:02:aa:13", type = "SmartSolar MPPT 75/15", rssi = -77)),

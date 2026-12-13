@@ -11,7 +11,7 @@ namespace hub {
 namespace ble {
 
 namespace {
-constexpr int MAX_LISTENERS = 6;  // Victron, BMPRO, thermometers, heater, survey
+constexpr int MAX_LISTENERS = 8;  // Victron, BMPRO, thermometers, heater, survey, IBC tank
 AdvertFn gListeners[MAX_LISTENERS];
 int gListenerCount = 0;
 bool gStarted = false;

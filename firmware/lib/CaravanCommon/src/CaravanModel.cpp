@@ -307,6 +307,17 @@ void stateToJson(const State &s, JsonObject o) {
     j["p"] = r1(x.pct);
   }
 
+  if (s.ibc.online) {  // absent = not in range (the van is away from the block)
+    JsonObject j = o["ibc"].to<JsonObject>();
+    j["d"] = s.ibc.distMm;
+    if (s.ibc.noEcho) {
+      j["ne"] = 1;
+    } else {
+      j["p"] = (int)(s.ibc.pct + 0.5f);
+      j["l"] = s.ibc.litres;
+    }
+  }
+
   JsonObject gas = o["gas"].to<JsonObject>();
   gas["on"] = s.gas.online;
   gas["p"] = r1(s.gas.pct);
@@ -416,6 +427,16 @@ void stateFromJson(State &s, JsonObjectConst o) {
   for (int i = 0; i < NUM_TANKS; i++) {
     s.tank[i].online = tk[i]["on"] | false;
     s.tank[i].pct = tk[i]["p"] | 0.0f;
+  }
+
+  s.ibc = Ibc();
+  if (o["ibc"].is<JsonObjectConst>()) {
+    JsonObjectConst j = o["ibc"];
+    s.ibc.online = true;
+    s.ibc.distMm = j["d"] | 0;
+    s.ibc.noEcho = (j["ne"] | 0) != 0;
+    s.ibc.pct = j["p"] | 0.0f;
+    s.ibc.litres = j["l"] | 0;
   }
 
   s.gas.online = o["gas"]["on"] | false;
@@ -622,6 +643,10 @@ void metaToJson(const Meta &m, JsonObject o) {
   o["tcal"] = m.tankCal;
   o["ss"] = m.screenSleepSec;
   o["led"] = m.statusLed;
+  JsonObject ibc = o["ibc"].to<JsonObject>();
+  ibc["e"] = m.ibc.emptyMm;
+  ibc["f"] = m.ibc.fullMm;
+  ibc["l"] = m.ibc.litres;
   o["sc"] = m.secCodeSet;
   o["ls"] = m.locSrc;
   o["ln"] = m.locName;
@@ -650,6 +675,13 @@ void metaFromJson(Meta &m, JsonObjectConst o) {
   m.screenSleepSec = o["ss"] | m.screenSleepSec;
   m.statusLed = o["led"] | m.statusLed;
   if (m.statusLed > LED_ON) m.statusLed = LED_OFF;
+  if (o["ibc"].is<JsonObjectConst>()) {
+    IbcCal c;
+    c.emptyMm = o["ibc"]["e"] | m.ibc.emptyMm;
+    c.fullMm = o["ibc"]["f"] | m.ibc.fullMm;
+    c.litres = o["ibc"]["l"] | m.ibc.litres;
+    if (ibcCalValid(c)) m.ibc = c;
+  }
   m.secCodeSet = o["sc"] | m.secCodeSet;
   m.locSrc = o["ls"] | m.locSrc;
   if (o["ln"].is<const char *>()) copyStr(m.locName, sizeof(m.locName), o["ln"]);

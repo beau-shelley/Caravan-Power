@@ -164,6 +164,11 @@ void tick(cv::State &s, uint32_t nowMs) {
     s.tank[i].online = true;
     s.tank[i].pct = tank[i];
   }
+  // ---- IBC on the block: "in range", 64 % of 1000 L
+  s.ibc.online = true;
+  s.ibc.distMm = 610;
+  s.ibc.pct = 64;
+  s.ibc.litres = 640;
 
   // ---- gas bottle: slowly used by the stove/hot water, swapped when empty
   static float gas = 63;
