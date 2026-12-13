@@ -475,7 +475,7 @@ function trackBattery(b, fresh) {
   if (!fresh) return;
   const now = Date.now(), dt = avgAt ? (now - avgAt) / 1000 : -1;
   avgAt = now;
-  if (!b || !b.on || b.sok === false || b.a > -0.3) { avgA = NaN; return; }
+  if (!b || !b.on || b.a > -0.3) { avgA = NaN; return; }
   avgA = isNaN(avgA) || dt < 0 || dt > 300 ? b.a : avgA + (b.a - avgA) * Math.min(1, dt / 300);
 }
 function hm(m) { return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; }
@@ -488,7 +488,6 @@ function aboutDur(m) {
 }
 function batteryText(b) {
   if (!b || !b.on) return "--";
-  if (b.sok === false) return "Shunt not read";  // BMPRO lost its BC300: net/load untrustworthy
   const a = isNaN(avgA) ? b.a : avgA;
   if (a < -0.3) {
     const m = META.cap > 0 ? Math.round(b.soc / 100 * META.cap / -a * 60) : b.ttg;
@@ -553,11 +552,11 @@ function render() {
   $("#socArc").setAttribute("stroke", socColor(soc));
   $("#socTxt").textContent = b.on ? `${Math.round(b.soc)}%` : "--%";
   $("#volTxt").textContent = b.on ? `${b.v.toFixed(2)} V` : "no data";
-  const netOk = b.on && b.sok !== false;
+  const netOk = b.on;
   $("#batA").textContent = netOk ? `${b.a > 0 ? "+" : ""}${b.a.toFixed(1)} A` : "-- A";
   $("#batA").style.color = !netOk ? "var(--text)" : b.a > 0.2 ? "var(--charge)" : b.a < -0.2 ? "var(--load)" : "var(--text)";
   $("#ttg").textContent = batteryText(b);
-  $("#batSrc").textContent = b.src === 3 ? "Source: SmartShunt" : b.src === 2 ? "Source: BMPRO" : b.src === 1 ? "Source: shunt" : "";
+  $("#batSrc").textContent = b.src === 3 ? "Source: SmartShunt" : b.src === 1 ? "Source: shunt" : "";
 
   // Solar in amps (charge current into the battery), roof + portable.
   const solA = S.sol.reduce((a, x) => a + (x.on ? x.ba : 0), 0);

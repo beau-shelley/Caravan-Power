@@ -93,8 +93,6 @@ void applyDecoded(const BmproData &in);
 // The hub locks onto the first battery broadcaster heard closer than -80 dBm
 // (Beau's van: -55..-70; the neighbour's: -90s), so a neighbour is ignored.
 char gAdvAddr[18] = {};
-// Last battery sample handed to the hub's own % counter (takeBattery()).
-uint32_t gBatTakenMs = 0;
 
 // No OdysseyLink address set up yet: pick it out by its advert (service
 // 0xFE0E listed, no service data - the broadcaster carries the data) when it
@@ -397,20 +395,6 @@ void Bmpro::begin(const char *addr, bool verbose) {
   logLine(String("BLE started, target '") + gTargetAddr + "'");
 }
 
-bool Bmpro::takeBattery(float &v, float &a, uint32_t &ms, float &bmproSoc) {
-  xSemaphoreTake(gMux, portMAX_DELAY);
-  bool fresh = gData.batValid && gBatMs != gBatTakenMs && millis() - gBatMs < 30000;
-  if (fresh) {
-    v = gData.batV;
-    a = gData.batA;
-    ms = gBatMs;
-    bmproSoc = gData.batSoc;
-    gBatTakenMs = gBatMs;
-  }
-  xSemaphoreGive(gMux);
-  return fresh;
-}
-
 void Bmpro::connect(const char *addr) {
   strncpy(gTargetAddr, addr, 17);
   gTargetAddr[17] = 0;
@@ -427,31 +411,10 @@ float Bmpro::solarA() const {
   return a;
 }
 
-float Bmpro::loadA() const {
-  xSemaphoreTake(gMux, portMAX_DELAY);
-  float a = gData.loadValid && millis() - gLoadMs < 30000 ? gData.loadA : -1;
-  xSemaphoreGive(gMux);
-  return a;
-}
-
-void Bmpro::loop(cv::State &s, bool useBattery, bool useTanks, bool usePumps) {
+void Bmpro::loop(cv::State &s, bool useTanks, bool usePumps) {
   constexpr uint32_t STALE_MS = 30000;
   uint32_t now = millis();
   xSemaphoreTake(gMux, portMAX_DELAY);
-  if (useBattery) {
-    bool fresh = gData.batValid && now - gBatMs < STALE_MS;
-    s.bat.online = fresh;
-    // % and time left come from the hub's own counter (BatteryShunt::feed,
-    // fed by takeBattery()), not the BMPRO: its % tops out at a 600 Ah bank.
-    if (fresh) {
-      s.bat.source = cv::BAT_SRC_BMPRO;
-      s.bat.v = gData.batV;
-      s.bat.a = gData.batA;
-      if (gData.chargerValid && now - gChgMs < STALE_MS) s.bat.chargerA = gData.chargerA;
-      s.bat.chargeA = s.bat.solarA + s.bat.chargerA;
-      s.bat.loadA = max(0.0f, s.bat.chargeA - s.bat.a);
-    }
-  }
   if (useTanks)
     for (int i = 0; i < cv::NUM_TANKS; i++) {
       s.tank[i].online = gData.tankValid[i] && now - gTankMs[i] < STALE_MS;

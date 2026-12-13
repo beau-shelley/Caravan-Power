@@ -84,7 +84,7 @@ struct HeaterCfg {
 };
 
 struct BatteryCfg {
-  uint8_t source = cv::BAT_SRC_BMPRO;  // BMPRO over Bluetooth, or own INA226 shunt
+  uint8_t source = cv::BAT_SRC_VICTRON;  // Victron SmartShunt (Bluetooth), or own INA226 shunt
   float capacityAh = cv::BAT_CAP_DEFAULT_AH;  // set on the phone (Setup > Battery)
   float chargeEff = 0.99f;
   float fullV = 13.9f;
@@ -121,7 +121,9 @@ struct HubConfig {
   bool usesBmpro() const {
     bool anyPump = false;
     for (auto &p : pumps) anyPump |= p.mode == SW_BMPRO;
-    return bat.source == cv::BAT_SRC_BMPRO || tankSource == TANK_BMPRO || anyPump || bmproExplorer;
+    // Also for its solar input (roof panels + DC-DC), a charge source in the
+    // load sum. (Not the battery: the BC300 shunt is gone.)
+    return bat.source == cv::BAT_SRC_VICTRON || tankSource == TANK_BMPRO || anyPump || bmproExplorer;
   }
 
   void setDefaults();

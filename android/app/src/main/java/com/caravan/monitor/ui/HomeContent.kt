@@ -262,8 +262,7 @@ fun SlideToArm(enabled: Boolean, onArm: () -> Unit, modifier: Modifier = Modifie
 @Composable
 private fun BatteryCard(s: HubState, outlook: Outlook, modifier: Modifier = Modifier) {
     val b = s.bat
-    // Net/load can't be trusted while the BMPRO isn't reading its BC300 shunt.
-    val netOk = b.on && b.shuntOk
+    val netOk = b.on
     val charging = netOk && b.a > 0.3
     val using = netOk && b.a < -0.3
     val soc = socColor(b.soc)

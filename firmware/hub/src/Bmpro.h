@@ -42,16 +42,13 @@ class Bmpro {
  public:
   // addr: OdysseyLink BLE address ("" = scan only). verbose: log every frame.
   void begin(const char *addr, bool verbose);
-  // Copies freshly decoded values into the state; marks stale data offline.
-  void loop(cv::State &s, bool useBattery, bool useTanks, bool usePumps);
+  // Copies freshly decoded tank / pump / gas values into the state; marks
+  // stale data offline. (Battery: Victron SmartShunt, not the BMPRO, since
+  // its BC300 shunt was removed.)
+  void loop(cv::State &s, bool useTanks, bool usePumps);
   void connect(const char *addr);  // change target (async)
-  // The newest battery reading, once each (false if nothing new). bmproSoc is
-  // the BMPRO's own % over the connection, or -1 (broadcasts don't carry one).
-  bool takeBattery(float &v, float &a, uint32_t &ms, float &bmproSoc);
   bool connected() const;
   bool decoded() const;  // any frame decoded yet?
-  // Load current measured by the BMPRO, or -1 if not decoded / stale.
-  float loadA() const;
   float solarA() const;  // BMPRO solar input (the roof panels), -1 = no fresh reading
   bool setPump(int i, bool on, const char **why);
   // Raw write for protocol experiments, e.g. replaying a captured app write.

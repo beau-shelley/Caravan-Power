@@ -236,7 +236,7 @@ bool BatteryShunt::begin() {
   ok_ = gConfig.bat.source == cv::BAT_SRC_SHUNT && inaInit(INA_BAT);
   chgOk_ = gConfig.bat.chargerShunt && inaInit(INA_CHG);
   Serial.printf("[bat] INA226 battery %s, charger %s\n",
-                gConfig.bat.source != cv::BAT_SRC_SHUNT ? "unused (BMPRO)" : ok_ ? "ok" : "NOT FOUND",
+                gConfig.bat.source != cv::BAT_SRC_SHUNT ? "unused (SmartShunt)" : ok_ ? "ok" : "NOT FOUND",
                 gConfig.bat.chargerShunt ? (chgOk_ ? "ok" : "NOT FOUND") : "disabled");
 
   cv::SocEstimator::Config c;
@@ -258,7 +258,7 @@ bool BatteryShunt::begin() {
       initial = cv::SocEstimator::socFromRestVoltageLfp(v * gConfig.bat.vCal);
       seeded_ = true;
     } else {
-      initial = 50;  // BMPRO: feed() picks a better start from the first reading
+      initial = 50;  // the SmartShunt's % replaces it once it has one
     }
   }
   soc_.begin(c, initial);
@@ -268,43 +268,11 @@ bool BatteryShunt::begin() {
   return ok_;
 }
 
-void BatteryShunt::feed(cv::State &s, float v, float a, uint32_t sampleMs, float bmproSoc) {
-  // The BMPRO's own % is only trusted when the bank fits its 600 Ah limit.
-  bool useBmpro = bmproSoc >= 0 && soc_.config().capacityAh <= 600;
-  if (!seeded_) {
-    // First reading after a fresh flash: otherwise guess from volts.
-    soc_.setSoc(useBmpro ? bmproSoc : cv::SocEstimator::socFromRestVoltageLfp(v));
-    seeded_ = true;
-    bootSynced_ = true;
-    lastSavedSoc_ = -100;  // save the start straight away
-    Serial.printf("[bat] start at %.0f%% (%s)\n", soc_.soc(), useBmpro ? "BMPRO's %" : "from voltage");
-  } else if (!bootSynced_ && useBmpro) {
-    // First BMPRO reading since this start. The saved % is stale by however
-    // long the hub was unpowered (the BMPRO kept counting all along), so
-    // pick up from the BMPRO once, then count from there.
-    bootSynced_ = true;
-    if (fabsf(bmproSoc - soc_.soc()) >= 1) {
-      Serial.printf("[bat] saved %.0f%% -> BMPRO's %.0f%% (hub was off)\n", soc_.soc(), bmproSoc);
-      soc_.setSoc(bmproSoc);
-      lastSavedSoc_ = -100;
-    }
-  }
-  soc_.update(v, a, sampleMs);
-  // ~10 s average current for time left (BMPRO readings come every ~1-2 s)
-  float dt = avgPrimed_ ? (sampleMs - lastFeedMs_) / 1000.0f : 10;
-  avgA_ += (a - avgA_) * (dt >= 10 ? 1 : dt / 10);
-  avgPrimed_ = true;
-  lastFeedMs_ = sampleMs;
-  s.bat.soc = soc_.soc();
-  s.bat.ttgMin = soc_.timeToGoMin(avgA_);
-  persist(lastSavedSoc_ < 0);
-}
-
 void BatteryShunt::follow(cv::State &s, float v, float a, uint32_t sampleMs, float shuntSoc, int32_t shuntTtgMin) {
   soc_.update(v, a, sampleMs);
   if (shuntSoc >= 0) {
     soc_.setSoc(shuntSoc);
-    seeded_ = bootSynced_ = true;
+    seeded_ = true;
   }
   float dt = avgPrimed_ ? (sampleMs - lastFeedMs_) / 1000.0f : 10;
   avgA_ += (a - avgA_) * (dt >= 10 ? 1 : dt / 10);
@@ -333,7 +301,7 @@ void BatteryShunt::poll(cv::State &s, uint32_t nowMs) {
   }
   s.bat.chargeA = s.bat.solarA + s.bat.chargerA;
 
-  if (gConfig.bat.source != cv::BAT_SRC_SHUNT) return;  // BMPRO driver fills these
+  if (gConfig.bat.source != cv::BAT_SRC_SHUNT) return;  // SmartShunt: smartShuntLoop() fills these
   float v, a;
   if (!ok_ || !inaMeasure(INA_BAT, gConfig.bat.shuntOhm, v, a)) {
     s.bat.online = false;

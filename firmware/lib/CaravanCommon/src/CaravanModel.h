@@ -39,8 +39,9 @@ struct Solar {
   bool viaBmpro = false;      // hub only: filled from the BMPRO's own solar input (not a Victron)
 };
 
-// BAT_SRC_VICTRON: a Victron SmartShunt over Bluetooth, used ahead of the
-// configured source whenever it's live.
+// BAT_SRC_VICTRON: a Victron SmartShunt over Bluetooth (the van's battery
+// monitor since 2026-12-13). BAT_SRC_BMPRO is no longer used by the hub (the
+// BC300 shunt was removed); kept so the numbering stays the same.
 enum BatterySource : uint8_t { BAT_SRC_NONE = 0, BAT_SRC_SHUNT = 1, BAT_SRC_BMPRO = 2, BAT_SRC_VICTRON = 3 };
 // Battery bank size (set on the phone). Default: 3 x 135 Ah lithium.
 constexpr float BAT_CAP_DEFAULT_AH = 405;
@@ -60,9 +61,6 @@ struct Battery {
   bool acOn = false;  // mains bulk charging detected (debounced); Home shows a tile
   float chargeA = 0;  // total charging sources
   float loadA = 0;    // measured, or derived: chargeA - a
-  // false: the battery current isn't from the shunt (BMPRO lost its BC300),
-  // so net, load and time left can't be trusted: shown as "--".
-  bool shuntOk = true;
 };
 
 struct Temp {

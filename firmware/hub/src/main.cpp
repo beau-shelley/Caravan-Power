@@ -12,7 +12,6 @@
 #include <mbedtls/platform.h>
 
 #include "AcCharge.h"
-#include "ShuntCheck.h"
 #include "AlertEngine.h"
 #include "Bmpro.h"
 #include "CaravanModel.h"
@@ -37,7 +36,6 @@ using namespace hub;
 static cv::State gState;
 static cv::AlertEngine gAlerts;
 static cv::AcChargeDetector gAcCharge;  // mains chargers, inferred by elimination
-static cv::ShuntCheck gShuntCheck;      // has the BMPRO lost its BC300 shunt?
 
 static VictronPort gVictron[cv::NUM_SOLAR];
 static TempSensors gTemps;
@@ -703,44 +701,6 @@ void hub::handleCommand(JsonObjectConst cmd, Source src, JsonDocument &reply) {
 }
 
 // ---------------------------------------------------------------- periodic logic
-// The BMPRO's battery current only means "net" while it reads the BC300
-// shunt. Without it, it sits on the BMPRO's own solar input and misses the
-// Victron, so the derived load balloons (2026-12-08: ~45 A shown, ~8 A real).
-// While that's detected: net, load and time left go to "--" and the phone
-// gets one alert. The verdict is kept across restarts (written on change).
-static void checkShunt(uint32_t now) {
-  static bool loaded = false;
-  if (!loaded) {
-    loaded = true;
-    Preferences p;
-    p.begin("bat", true);
-    gShuntCheck.set(p.getBool("blind", false));
-    p.end();
-  }
-  cv::Battery &b = gState.bat;
-  bool viaBmpro = !demo::kOn && gBmproOn && b.online && b.source == cv::BAT_SRC_BMPRO;
-  if (viaBmpro && gShuntCheck.update(b.a, gBmpro.solarA(), b.solarA, now)) {
-    bool blind = gShuntCheck.blind();
-    Preferences p;
-    p.begin("bat", false);
-    p.putBool("blind", blind);
-    p.end();
-    Serial.printf("[bat] BMPRO battery current %s the Victron charge (BC300 shunt %s)\n",
-                  blind ? "misses" : "includes", blind ? "not read" : "back");
-    gNotify.push("Battery monitor",
-                 blind ? "The BMPRO isn't reading the BC300 shunt (battery amps = its solar input). "
-                         "Load, net and time left hidden until it's back."
-                       : "BC300 shunt readings are back",
-                 cv::SEV_WARN, !blind);
-    stateChanged();
-  }
-  b.shuntOk = !(viaBmpro && gShuntCheck.blind());
-  if (!b.shuntOk) {
-    b.loadA = 0;
-    b.ttgMin = -1;
-  }
-}
-
 static void updateLoads(uint32_t now) {
   for (int i = 0; i < cv::NUM_PUMPS; i++) {
     SwitchedOutput &o = gPump[i];
@@ -1039,22 +999,28 @@ static void serialCommands() {
   }
 }
 
-// Victron SmartShunt: when it's live its volts, amps, % and time left
-// replace the BMPRO's (or the INA226's). The chargers stay as they are, so
-// the derived load is chargers - SmartShunt net. Silent for 15 s -> back to
-// the configured source on the next loop.
+// Victron SmartShunt: the battery monitor (the BMPRO's BC300 shunt was
+// removed 2026-12-13). While it's live its volts, amps, % and time left are
+// the battery; the load is derived: chargers - SmartShunt net. Silent for
+// 15 s -> battery offline ("--"), never a stale or substitute figure. (An
+// INA226 shunt, if one is fitted and configured, fills in instead.)
 static void smartShuntLoop() {
+  // The BMPRO's charger figure (roof panels + DC-DC) goes stale, not zero:
+  // never carry an old one into the load sum.
+  if (gBmproOn && !gConfig.bat.chargerShunt) {
+    float c = gBmpro.solarA();
+    gState.bat.chargerA = c > 0 ? c : 0;
+  }
   bool was = gShuntLive;
   cv::VictronBattery vb;
   uint32_t seq = 0;
   gShuntLive = gVictronBleOn && gConfig.vicShunt.key[0] && gVictronBle.pollShunt(vb, seq);
   if (gShuntLive != was) {
-    Serial.printf("[bat] SmartShunt %s\n", gShuntLive ? "live - using it for the battery" : "silent - back to the usual source");
+    Serial.printf("[bat] SmartShunt %s\n", gShuntLive ? "live" : "silent - battery offline");
     stateChanged();
   }
   if (!gShuntLive) {
-    // The other source refills these on its next reading; until then, none.
-    if (was && gState.bat.source == cv::BAT_SRC_VICTRON) gState.bat.online = false;
+    if (gState.bat.source == cv::BAT_SRC_VICTRON) gState.bat.online = false;
     return;
   }
   static uint32_t lastSeq = 0;
@@ -1066,12 +1032,6 @@ static void smartShuntLoop() {
   if (seq != lastSeq || !was) {
     lastSeq = seq;
     gShunt.follow(gState, vb.v, vb.a, millis(), vb.soc, vb.ttgMin);
-  }
-  // The BMPRO's charger figure goes stale (not zero) when its battery
-  // reading stops; never carry an old one into the load sum.
-  if (gBmproOn && !gConfig.bat.chargerShunt) {
-    float c = gBmpro.solarA();
-    b.chargerA = c > 0 ? c : 0;
   }
 }
 
@@ -1148,12 +1108,7 @@ void loop() {
     gShunt.poll(gState, now);
     if (gBmproOn) {
       bool pumps = gConfig.pumpViaBmpro(0) || gConfig.pumpViaBmpro(1);
-      bool bat = gConfig.bat.source == cv::BAT_SRC_BMPRO;
-      gBmpro.loop(gState, bat, gConfig.tankSource == TANK_BMPRO, pumps);
-      float v, a, bmproSoc;
-      uint32_t ms;
-      // While the SmartShunt is live the hub's counter follows it instead.
-      if (bat && gBmpro.takeBattery(v, a, ms, bmproSoc) && !gShuntLive) gShunt.feed(gState, v, a, ms, bmproSoc);
+      gBmpro.loop(gState, gConfig.tankSource == TANK_BMPRO, pumps);
     }
     smartShuntLoop();
     // The BMPRO's solar input is the roof panels: show it as the first solar
@@ -1186,10 +1141,9 @@ void loop() {
     if (demo::kOn) demo::tick(gState, now);
     // Mains chargers have no sensor: whatever charge the BMPRO and Victrons
     // don't explain is theirs. Runs every loop, after the battery drivers, so
-    // chargeA / loadA always include it. Uses the BMPRO load figure when known.
-    // With the SmartShunt live the load is derived (chargers - its net).
-    gAcCharge.update(gState, now, demo::kOn ? demo::loadA() : gShuntLive ? -1 : gBmproOn ? gBmpro.loadA() : -1);
-    checkShunt(now);
+    // chargeA / loadA always include it. The load is derived (chargers -
+    // battery net).
+    gAcCharge.update(gState, now, demo::kOn ? demo::loadA() : -1);
 
     static uint32_t nextEval = 0;
     if ((int32_t)(now - nextEval) >= 0) {
