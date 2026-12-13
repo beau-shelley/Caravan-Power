@@ -7,7 +7,7 @@ package com.caravan.monitor
  * gap instead of carrying old numbers forward. Fixed-size arrays, nothing allocated per state.
  */
 class PowerHistory {
-    private val stamp = LongArray(POINTS) { -1 }  // which 10 s slot each entry is from
+    private val stamp = LongArray(POINTS) { Long.MIN_VALUE }  // which 10 s slot each entry is from (MIN = never)
     private val solar = FloatArray(POINTS)
     private val load = FloatArray(POINTS)
 
