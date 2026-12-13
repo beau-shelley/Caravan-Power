@@ -38,6 +38,15 @@ data class Temp(val on: Boolean, val c: Double, val lo: Double, val hi: Double, 
 data class Tank(val on: Boolean, val pct: Double)
 data class Pump(val on: Boolean, val lockout: Boolean, val runSec: Int)
 data class Gas(val on: Boolean = false, val pct: Double = 0.0)
+/** IBC water tank on the block ("ibc" in the state). Only sent while its sensor is in range:
+ *  null = not heard (the van is away), so nothing is shown. noEcho = heard but no reading. */
+data class Ibc(val pct: Double = 0.0, val litres: Int = 0, val distMm: Int = 0, val noEcho: Boolean = false) {
+    companion object {
+        fun parse(o: JSONObject?): Ibc? = if (o == null) null else Ibc(
+            pct = o.optDouble("p", 0.0), litres = o.optInt("l"), distMm = o.optInt("d"), noEcho = o.optInt("ne") != 0,
+        )
+    }
+}
 /**
  * Diesel heater as the hub reports it ("htr"; absent until one is set up).
  * link 1 = Bluetooth (full status), 2 = 433 MHz remote (no status back).
@@ -160,6 +169,7 @@ data class HubState(
     val htr: Heater? = null,
     val sec: Secure = Secure(),
     val lvl: LevelData = LevelData(),
+    val ibc: Ibc? = null,
 ) {
     companion object {
         fun parse(o: JSONObject): HubState {
@@ -197,6 +207,7 @@ data class HubState(
                 htr = Heater.parse(o.optJSONObject("htr")),
                 sec = Secure.parse(o.optJSONObject("sec")),
                 lvl = LevelData.parse(o.optJSONObject("lvl")),
+                ibc = Ibc.parse(o.optJSONObject("ibc")),
             )
         }
     }
@@ -222,6 +233,11 @@ data class Meta(
     val tankCal: Boolean = false,
     /** Hub status light: 0 off, 1 alarms only, 2 full status; -1 if the hub firmware doesn't support it yet. */
     val statusLed: Int = -1,
+    /** IBC tank: sensor-to-bottom (empty) and sensor-to-water-when-full distances in mm, size in litres.
+     *  ibcLitres 0 = the hub firmware doesn't know about the IBC yet. */
+    val ibcEmptyMm: Int = 0,
+    val ibcFullMm: Int = 0,
+    val ibcLitres: Int = 0,
 ) {
     companion object {
         fun parse(o: JSONObject): Meta {
@@ -240,6 +256,9 @@ data class Meta(
                 locName = o.optString("ln"),
                 tankCal = o.optBoolean("tcal"),
                 statusLed = o.optInt("led", -1),
+                ibcEmptyMm = o.optJSONObject("ibc")?.optInt("e") ?: 0,
+                ibcFullMm = o.optJSONObject("ibc")?.optInt("f") ?: 0,
+                ibcLitres = o.optJSONObject("ibc")?.optInt("l") ?: 0,
             )
         }
     }

@@ -25,6 +25,7 @@
 #include "Ble.h"
 #include "BleTempRx.h"
 #include "BleSurvey.h"
+#include "IbcRx.h"
 #include "LevelSensor.h"
 #include "Secure.h"
 #include "WeatherClient.h"
@@ -51,6 +52,7 @@ static cv::NmeaParser gGps;
 static bool gGpsOn = false;
 static uint32_t gGpsFixMs = 0;
 static bool gBleTempsOn = false;
+static bool gIbcOn = false;
 
 static void configChanged();
 
@@ -498,6 +500,18 @@ void hub::handleCommand(JsonObjectConst cmd, Source src, JsonDocument &reply) {
     gConfig.meta.statusLed = (uint8_t)led;
     configChanged();
     cv::metaToJson(gConfig.meta, reply.to<JsonObject>());
+  } else if (!strcmp(c, "ibc_set")) {
+    // IBC tank calibration: {"c":"ibc_set","e":1250,"f":300,"l":1000}
+    // e = sensor-to-bottom distance (empty), f = sensor-to-water when full, in mm.
+    cv::IbcCal cal = gConfig.meta.ibc;
+    cal.emptyMm = cmd["e"] | cal.emptyMm;
+    cal.fullMm = cmd["f"] | cal.fullMm;
+    cal.litres = cmd["l"] | cal.litres;
+    if (!cv::ibcCalValid(cal))
+      return replyErr(reply, "Full must be at least 20 cm, empty at least 10 cm further, size 50-20000 L");
+    gConfig.meta.ibc = cal;
+    configChanged();
+    cv::metaToJson(gConfig.meta, reply.to<JsonObject>());
   } else if (!strcmp(c, "config_get")) {
     // Whole saved config, e.g. to back it up over USB before an uploadfs
     // (which wipes /config.json) and put it back with config_set. USB only:
@@ -939,6 +953,12 @@ void setup() {
     if (s == TEMP_BLE) startBleTemps();
   startHeater();
   heapMark("heater");
+  // IBC water tank on the block: always listened for (one Bluetooth listener,
+  // no connection); it only appears in the state while it's in range.
+  if (!demo::kOn) {
+    gIbc.begin();
+    gIbcOn = true;
+  }
   if (survey::kOn) {
     survey::begin();  // listen-only Bluetooth logging; the BMPRO link stays off
   } else if (gConfig.usesBmpro()) {
@@ -1111,6 +1131,7 @@ void loop() {
     }
     gpsLoop(now);
     if (gBleTempsOn) gBleTemps.poll(gState);
+    if (gIbcOn) gIbc.poll(gState, gConfig.meta.ibc);
     // A Bluetooth thermometer that goes quiet (flat battery, out of range) must
     // never be silent: its "too warm" rule can't fire without a live reading.
     // Push a warning once when it stops and once when it's back. (A "reading

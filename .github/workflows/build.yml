@@ -42,7 +42,7 @@ jobs:
       # Let hub and display each finish, so one failure doesn't hide the other's result.
       fail-fast: false
       matrix:
-        project: [hub, display]
+        project: [hub, display, ibc-sensor]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -64,4 +64,5 @@ jobs:
           # (IncompatiblePlatform). Its installer uses uv, so pin it here.
           UV_CONSTRAINT: ${{ github.workspace }}/.github/pio-constraints.txt
         # hub: the S3 N16R8 van board, the classic ESP32 boards and the generic S3 hub
-        run: pio run ${{ matrix.project == 'hub' && '-e hub-s3-n16r8 -e hub-esp32 -e hub-esp32-survey -e hub' || '' }}
+        # ibc-sensor: the IBC water tank sensor (classic ESP32 and ESP32-C3 builds)
+        run: pio run ${{ matrix.project == 'hub' && '-e hub-s3-n16r8 -e hub-esp32 -e hub-esp32-survey -e hub' || matrix.project == 'ibc-sensor' && '-e ibc-esp32 -e ibc-c3' || '' }}

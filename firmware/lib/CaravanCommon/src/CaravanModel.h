@@ -10,6 +10,7 @@
 #include <cstring>
 #include <ArduinoJson.h>
 
+#include "IbcLevel.h"
 #include "TheftGuard.h"
 #include "Weather.h"
 
@@ -72,6 +73,16 @@ struct Temp {
 struct Tank {
   bool online = false;
   float pct = 0;
+};
+
+// IBC water tank on the block (see IbcLevel.h). Only online while the
+// sensor's adverts are heard; when the van is away it isn't sent at all.
+struct Ibc {
+  bool online = false;
+  bool noEcho = false;   // sensor heard, but it got no echo: level unknown
+  float pct = 0;
+  uint16_t litres = 0;
+  uint16_t distMm = 0;   // raw sensor reading (for calibrating on the phone)
 };
 
 // LPG bottle level from a BMPRO SmartSense gas sensor (ultrasonic, under the
@@ -163,6 +174,7 @@ struct State {
   Battery bat;
   Temp temp[NUM_TEMPS];
   Tank tank[NUM_TANKS];
+  Ibc ibc;
   Gas gas;
   Pump pump[NUM_PUMPS];
   Inverter inv;
@@ -285,6 +297,7 @@ struct Meta {
   bool tankCal = false;  // true when tanks are wired taps that need calibrating
   bool secCodeSet = false;  // a disarm code is set for the touchscreen (set from the phone)
   uint16_t screenSleepSec = 300;  // touchscreen dims after this many idle seconds, 0 = never (set from the phone)
+  IbcCal ibc;  // IBC tank size + empty/full distances (set from the phone)
   uint8_t statusLed = LED_OFF;  // hub's on-board status light (LedMode, set from the phone); off by default, too bright in the van
   char fw[16] = "1.0.0";
 };

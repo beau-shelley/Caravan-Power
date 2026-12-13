@@ -598,6 +598,12 @@ function render() {
     const c = !t.on ? "var(--dim)" : bad ? "var(--alarm)" : warn ? "var(--warn)" : i === 2 ? "var(--muted)" : "var(--water)";
     return `<div class="tank"><div class="tb"><i style="height:${t.on ? t.p : 0}%; background:${c}"></i></div>
       <b>${t.on ? Math.round(t.p) + "%" : "--"}</b><div class="muted small">${esc(META.tank[i])}</div></div>`; }).join("");
+  // IBC tank on the block: only in the state while its sensor is in range.
+  if (S.ibc) {
+    const ok = S.ibc.ne ? false : true, p = ok ? S.ibc.p : 0;
+    $("#tanks").innerHTML += `<div class="tank"><div class="tb"><i style="height:${p}%; background:${p < 15 ? "var(--warn)" : "var(--water)"}"></i></div>
+      <b>${ok ? p + "%" : "--"}</b><div class="muted small">IBC${ok ? " · " + S.ibc.l + " L" : ""}</div></div>`;
+  }
 
   // Gas bottle (BMPRO SmartSense via the OdysseyLink)
   const g = S.gas || { on:false, p:0 }, gc = !g.on ? "var(--dim)" : g.p < 10 ? "var(--alarm)" : g.p < 25 ? "var(--warn)" : "var(--gas)";

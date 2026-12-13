@@ -1184,7 +1184,70 @@ static void testHeaterReal() {
   NEAR(h.cabinC, 26, 0.01f);
 }
 
+static void testIbc() {
+  cv::IbcAdvert a;
+  a.seq = 7;
+  a.distMm = 812;
+  a.everyS = 10;
+  uint8_t m[cv::IBC_MFG_LEN];
+  cv::ibcEncode(a, m);
+  cv::IbcAdvert b;
+  CHECK(cv::ibcDecode(m, sizeof(m), b));
+  CHECK(b.seq == 7 && b.distMm == 812 && !b.noEcho() && b.everyS == 10);
+  m[2] = 'X';
+  CHECK(!cv::ibcDecode(m, sizeof(m), b));
+  CHECK(!cv::ibcDecode(m, 5, b));
+  CHECK(!cv::ibcDecode(nullptr, 0, b));
+
+  cv::IbcCal c;  // 1250 empty, 250 full
+  CHECK(cv::ibcCalValid(c));
+  NEAR(cv::ibcPercent(c, 750), 50, 0.01);
+  NEAR(cv::ibcPercent(c, 100), 100, 0.01);   // in the blind zone: full, not over
+  NEAR(cv::ibcPercent(c, 1400), 0, 0.01);    // below the bottom reading
+  cv::IbcCal bad = c;
+  bad.fullMm = 100;
+  CHECK(!cv::ibcCalValid(bad));
+  bad = c;
+  bad.emptyMm = 300;
+  CHECK(!cv::ibcCalValid(bad));
+
+  // State: absent while out of range, present while heard.
+  cv::State s;
+  JsonDocument d;
+  cv::stateToJson(s, d.to<JsonObject>());
+  CHECK(d["ibc"].isNull());
+  s.ibc.online = true;
+  s.ibc.distMm = 750;
+  s.ibc.pct = 50;
+  s.ibc.litres = 500;
+  d.clear();
+  cv::stateToJson(s, d.to<JsonObject>());
+  cv::State r;
+  cv::stateFromJson(r, d.as<JsonObjectConst>());
+  CHECK(r.ibc.online && !r.ibc.noEcho && r.ibc.litres == 500 && r.ibc.distMm == 750);
+  NEAR(r.ibc.pct, 50, 0.01);
+  s.ibc.noEcho = true;
+  d.clear();
+  cv::stateToJson(s, d.to<JsonObject>());
+  CHECK(d["ibc"]["p"].isNull());
+  cv::stateFromJson(r, d.as<JsonObjectConst>());
+  CHECK(r.ibc.online && r.ibc.noEcho);
+
+  // Meta carries the calibration; a bad one is refused.
+  cv::Meta mt;
+  mt.ibc.emptyMm = 1100;
+  d.clear();
+  cv::metaToJson(mt, d.to<JsonObject>());
+  cv::Meta m2;
+  cv::metaFromJson(m2, d.as<JsonObjectConst>());
+  CHECK(m2.ibc.emptyMm == 1100 && m2.ibc.fullMm == 250 && m2.ibc.litres == 1000);
+  d["ibc"]["f"] = 50;
+  cv::metaFromJson(m2, d.as<JsonObjectConst>());
+  CHECK(m2.ibc.fullMm == 250);
+}
+
 int main() {
+  testIbc();
   testTheftGuard();
   testHeater();
   testAcCharge();

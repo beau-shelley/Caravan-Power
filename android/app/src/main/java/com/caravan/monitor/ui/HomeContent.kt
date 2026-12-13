@@ -348,19 +348,34 @@ private fun SolarCard(s: HubState, meta: Meta, modifier: Modifier) {
 @Composable
 private fun TanksCard(s: HubState, meta: Meta, modifier: Modifier) {
     SectionCard("Water", Accent.water, modifier, icon = CaravanIcons.Drop, compact = true) {
-        if (s.tank.none { it.on }) { Text("No tanks", color = Accent.muted); return@SectionCard }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        // The IBC on the block only appears while its sensor is in range (never when travelling).
+        val ibc = s.ibc
+        val onCount = s.tank.count { it.on }
+        if (onCount == 0 && ibc == null) { Text("No tanks", color = Accent.muted); return@SectionCard }
+        if (onCount > 0) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             s.tank.forEachIndexed { i, t ->
                 if (!t.on) return@forEachIndexed
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(contentAlignment = Alignment.Center) {
-                        WaveTank(t.pct, if (t.pct < 15) Accent.warn else Accent.water, Modifier.size(width = if (s.tank.count { it.on } > 2) 42.dp else 50.dp, height = 64.dp))
+                        WaveTank(t.pct, if (t.pct < 15) Accent.warn else Accent.water, Modifier.size(width = if (onCount > 2) 42.dp else 50.dp, height = if (ibc != null) 52.dp else 64.dp))
                         Text("${t.pct.toInt()}%", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = Color.White)
                     }
                     Spacer(Modifier.height(5.dp))
                     Text(meta.tankNames.getOrElse(i) { "Tank ${i + 1}" }, style = MaterialTheme.typography.labelMedium, color = Accent.muted, maxLines = 1)
                 }
             }
+        }
+        if (ibc != null) {
+            if (onCount > 0) Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("IBC", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = Surfaces.text)
+                Spacer(Modifier.weight(1f))
+                Text(if (ibc.noEcho) "no reading" else "${ibc.pct.toInt()}% · ${ibc.litres} L",
+                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                    color = if (ibc.noEcho) Accent.muted else if (ibc.pct < 15) Accent.warn else Accent.water, maxLines = 1)
+            }
+            Spacer(Modifier.height(4.dp))
+            Bar(if (ibc.noEcho) 0.0 else ibc.pct / 100.0, if (ibc.pct < 15) Accent.warn else Accent.water, Modifier.fillMaxWidth())
         }
     }
 }
