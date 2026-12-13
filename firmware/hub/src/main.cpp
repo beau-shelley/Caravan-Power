@@ -1035,6 +1035,58 @@ static void smartShuntLoop() {
   }
 }
 
+// "Batteries full" push, once per charge. Full = at the charged voltage
+// (bat.fullV) with the current tailed off (<= the larger of bat.tailA and 2 %
+// of the bank) for 3 minutes: a real full, not the SmartShunt's own %
+// (a new one starts at 100 %). Re-armed after a real discharge (% under 90,
+// or under 13.2 V for 10 min). Kept across restarts so a restart doesn't repeat it.
+static void batteryFullCheck(uint32_t now) {
+  static int8_t sent = -1;  // -1 = not loaded yet
+  static uint32_t since = 0;
+  if (sent < 0) {
+    Preferences p;
+    p.begin("bat", true);
+    sent = p.getBool("fullSent", false);
+    p.end();
+  }
+  const cv::Battery &b = gState.bat;
+  if (demo::kOn || !b.online) {
+    since = 0;
+    return;
+  }
+  bool set = false;
+  if (!sent) {
+    float tail = max(gConfig.bat.tailA, gConfig.bat.capacityAh * 0.02f);
+    bool full = b.v >= gConfig.bat.fullV && b.a >= 0 && b.a <= tail;
+    if (!full) since = 0;
+    else if (!since) since = now ? now : 1;
+    else if (now - since >= 180000) {
+      char msg[64];
+      snprintf(msg, sizeof(msg), "Batteries are full (%.2f V, %.1f A in)", b.v, b.a);
+      gNotify.push("Batteries full", msg, cv::SEV_INFO);
+      Serial.printf("[bat] %s\n", msg);
+      sent = 1;
+      set = true;
+    }
+  } else {
+    // since times the low voltage here (10 min, so a load spike doesn't count)
+    bool low = b.v < 13.2f;
+    if (!low) since = 0;
+    else if (!since) since = now ? now : 1;
+    if (b.soc < 90 || (low && now - since >= 600000)) {
+      sent = 0;
+      since = 0;
+      set = true;
+    }
+  }
+  if (set) {
+    Preferences p;
+    p.begin("bat", false);
+    p.putBool("fullSent", sent);
+    p.end();
+  }
+}
+
 void loop() {
   uint32_t now = millis();
   serialCommands();
@@ -1144,6 +1196,7 @@ void loop() {
     // chargeA / loadA always include it. The load is derived (chargers -
     // battery net).
     gAcCharge.update(gState, now, demo::kOn ? demo::loadA() : -1);
+    batteryFullCheck(now);
 
     static uint32_t nextEval = 0;
     if ((int32_t)(now - nextEval) >= 0) {
