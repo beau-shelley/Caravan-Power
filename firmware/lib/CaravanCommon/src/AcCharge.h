@@ -4,7 +4,7 @@
 // charge source is measured somewhere:
 //   * Victron solar controllers  -> s.solar[].batA   (summed into bat.solarA)
 //   * BMPRO (its solar input + DC-DC from the vehicle) -> bat.chargerA
-//   * the battery itself (BC300 shunt via the BMPRO, or the INA226 shunt) -> bat.a
+//   * the battery itself (Victron SmartShunt, or the INA226 shunt)         -> bat.a
 // So whatever current goes into the battery (plus whatever the loads draw)
 // that those sources don't explain must be coming from the mains chargers:
 //

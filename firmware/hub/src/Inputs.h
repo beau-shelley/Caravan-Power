@@ -61,22 +61,18 @@ class TankInputs {
 // The hub's battery % and time left: counts amps in and out (coulomb
 // counting) against the capacity set on the phone, and syncs to 100 % when
 // the charger shows the bank is full. Readings come from the wired INA226
-// shunt (poll) or the BMPRO's Bluetooth (feed). The % is kept in flash so a
+// shunt (poll) or the Victron SmartShunt (follow). The % is kept in flash so a
 // restart carries on where it left off.
 class BatteryShunt {
  public:
   bool begin();
   void poll(cv::State &s, uint32_t nowMs);
-  // A battery reading from the BMPRO. bmproSoc: its own %, or -1.
-  void feed(cv::State &s, float v, float a, uint32_t sampleMs, float bmproSoc);
-  // A SmartShunt reading (preferred over the BMPRO). Its % (-1 = not yet
-  // synchronised) and time left win; the hub's own counter follows its %, so
-  // a fall-back to the BMPRO carries on from the same number.
+  // A SmartShunt reading. Its % (-1 = not yet synchronised) and time left
+  // win; until it has a % the hub's own counter runs on its amps.
   void follow(cv::State &s, float v, float a, uint32_t sampleMs, float shuntSoc, int32_t shuntTtgMin);
   void setSoc(float pct) {
     soc_.setSoc(pct);
     seeded_ = true;
-    bootSynced_ = true;  // a manual % wins over the BMPRO's
   }
   void setCapacityAh(float ah) { soc_.setCapacityAh(ah); }
   float soc() const { return soc_.soc(); }
@@ -86,7 +82,6 @@ class BatteryShunt {
  private:
   bool ok_ = false, chgOk_ = false;
   bool seeded_ = false;  // has a starting % (saved, set, or estimated)
-  bool bootSynced_ = false;  // caught up with the BMPRO's % since this start
   cv::SocEstimator soc_;
   uint32_t lastMs_ = 0, lastSaveMs_ = 0, lastFeedMs_ = 0;
   float lastSavedSoc_ = -1;

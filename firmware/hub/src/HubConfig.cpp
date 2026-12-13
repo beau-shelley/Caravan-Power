@@ -124,6 +124,9 @@ void HubConfig::fromJson(JsonObjectConst o) {
   JsonObjectConst b = o["bat"];
   if (!b.isNull()) {
     bat.source = b["src"] | bat.source;
+    // BMPRO battery readings meant its BC300 shunt, removed 2026-12-13
+    // (without it its battery amps are just its solar input).
+    if (bat.source != cv::BAT_SRC_SHUNT) bat.source = cv::BAT_SRC_VICTRON;
     bat.capacityAh = b["cap"] | bat.capacityAh;
     // 300 Ah was the built-in default before it could be set from the phone,
     // so a saved 300 means "never set": use Beau's 405 Ah bank instead.

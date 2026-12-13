@@ -218,7 +218,7 @@ fun AdminContent(
             // source (volts, amps, % and time left); otherwise the BMPRO is.
             Spacer(Modifier.height(10.dp))
             Text("SmartShunt", fontWeight = FontWeight.SemiBold)
-            Hint("Used for the battery whenever it's heard; the BMPRO takes over if it goes quiet.")
+            Hint("The battery monitor: volts, amps, % and time left. If it goes quiet the battery shows -- until it's heard again.")
             run {
                 var key by remember { mutableStateOf("") }
                 var addr by shuntAddr

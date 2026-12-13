@@ -63,7 +63,7 @@ class VitalsCarScreen(car: CarContext) : Screen(car) {
         val st = hub.state.value
         val age = hub.age.value
         // Net current averaged over the last minute, as on the widget (each new state once).
-        if (st == null || !age.live || !st.bat.on || !st.bat.shuntOk) netAvg.clear()
+        if (st == null || !age.live || !st.bat.on) netAvg.clear()
         else if (st !== lastState) netAvg.add(st.bat.a, now)
         lastState = st
         return WidgetModel.build(st, hub.meta.value, age, app.usage.outlook.value, hub.status.value, now, view, netAvg.value())
