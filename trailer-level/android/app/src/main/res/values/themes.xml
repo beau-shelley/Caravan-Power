@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.TrailerLevel" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0E0F10</item>
+        <item name="android:statusBarColor">#0E0F10</item>
+        <item name="android:navigationBarColor">#0E0F10</item>
+    </style>
+</resources>

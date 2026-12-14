@@ -11,6 +11,9 @@ on:
       - "hardware/**"
       - "android/**"
       - ".github/workflows/android.yml"
+      - "trailer-level/**"          # separate project, own workflow
+      - "web/trailer-level*"
+      - ".github/workflows/trailer-level.yml"
   workflow_dispatch:
 
 # A newer push to the same branch cancels the run it supersedes.
