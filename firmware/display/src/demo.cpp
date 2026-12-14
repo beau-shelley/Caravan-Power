@@ -68,6 +68,10 @@ void begin() {
   s.tank[0].pct = 72;
   s.tank[1].pct = 18;
   s.tank[2].pct = 41;
+  s.ibc.online = true;  // IBC on the block, "in range"
+  s.ibc.distMm = 610;
+  s.ibc.pct = 64;
+  s.ibc.litres = 640;
   s.gas.online = true;
   s.gas.pct = 63;
   s.pump[0].on = true;

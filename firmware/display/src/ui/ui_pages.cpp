@@ -209,7 +209,32 @@ void updatePower() {
 }
 
 // ================================================================ WATER
-static lv_obj_t *wBar[cv::NUM_TANKS], *wPct[cv::NUM_TANKS], *wName[cv::NUM_TANKS];
+// One card per tank, plus the IBC on the block (last card, shown only while the
+// hub hears its sensor with a good reading; the cards re-spread when it appears).
+constexpr int W_IBC = cv::NUM_TANKS;
+static lv_obj_t *wCard[cv::NUM_TANKS + 1], *wBar[cv::NUM_TANKS + 1], *wPct[cv::NUM_TANKS + 1],
+    *wName[cv::NUM_TANKS + 1], *wLitres;
+static int wCols = -1;
+
+static void placeTankCards(int n) {
+  if (n == wCols) return;
+  wCols = n;
+  int barW = n > cv::NUM_TANKS ? (LARGE ? 56 : 44) : (LARGE ? 84 : 70);
+  const lv_font_t *pf = n > cv::NUM_TANKS ? (LARGE ? &lv_font_montserrat_40 : &lv_font_montserrat_28)
+                                          : (LARGE ? &lv_font_montserrat_48 : &lv_font_montserrat_40);
+  for (int i = 0; i <= W_IBC; i++) {
+    if (i >= n) {
+      lv_obj_add_flag(wCard[i], LV_OBJ_FLAG_HIDDEN);
+      continue;
+    }
+    lv_obj_clear_flag(wCard[i], LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_pos(wCard[i], colX(i, n), GAP);
+    lv_obj_set_width(wCard[i], colW(n));
+    lv_obj_set_width(wBar[i], barW);
+    lv_obj_set_style_text_font(wPct[i], pf, 0);
+    lv_obj_align(wPct[i], LV_ALIGN_BOTTOM_RIGHT, 0, -6);
+  }
+}
 static lv_obj_t *pName[cv::NUM_PUMPS], *pBtn[cv::NUM_PUMPS], *pStatus[cv::NUM_PUMPS];
 static uint32_t seenMetaWater = UINT32_MAX;
 
@@ -218,15 +243,22 @@ static void pumpBtnCb(lv_event_t *e) { togglePump((int)(intptr_t)lv_event_get_us
 void buildWater(lv_obj_t *p) {
   // Top: one card per tank. Bottom: one card per pump.
   constexpr int tankH = (INNER_H - GAP) * 58 / 100, pumpH = INNER_H - GAP - tankH, pumpY = GAP + tankH + GAP;
-  for (int i = 0; i < cv::NUM_TANKS; i++) {
+  for (int i = 0; i <= W_IBC; i++) {
     lv_obj_t *cd = card(p, colX(i, cv::NUM_TANKS), GAP, colW(cv::NUM_TANKS), tankH, "TANK", col::WATER);
-    wName[i] = lbl(cd, LARGE ? &lv_font_montserrat_24 : &lv_font_montserrat_20, col::TEXT, app::meta.tankName[i]);
+    wCard[i] = cd;
+    wName[i] = lbl(cd, LARGE ? &lv_font_montserrat_24 : &lv_font_montserrat_20, col::TEXT,
+                   i < W_IBC ? app::meta.tankName[i] : "IBC");
     lv_obj_set_pos(wName[i], 0, 20);
     wBar[i] = vbar(cd, LARGE ? 84 : 70, innerOf(tankH) - 54, col::WATER);
     lv_obj_set_pos(wBar[i], 0, 54);
     wPct[i] = lbl(cd, LARGE ? &lv_font_montserrat_48 : &lv_font_montserrat_40, col::TEXT, "--");
     lv_obj_align(wPct[i], LV_ALIGN_BOTTOM_RIGHT, 0, -6);
   }
+  // IBC litres, above its %.
+  wLitres = lbl(wCard[W_IBC], LARGE ? &lv_font_montserrat_24 : &lv_font_montserrat_20, col::MUTED, "--");
+  lv_obj_align(wLitres, LV_ALIGN_TOP_RIGHT, 0, 20);
+  wCols = -1;
+  placeTankCards(cv::NUM_TANKS);
   constexpr int pw = colW(cv::NUM_PUMPS), btnW = LARGE ? 150 : 120;
   for (int i = 0; i < cv::NUM_PUMPS; i++) {
     lv_obj_t *cd = card(p, colX(i, cv::NUM_PUMPS), pumpY, pw, pumpH, "WATER PUMP", col::WATER);
@@ -259,6 +291,14 @@ void updateWater() {
       lv_bar_set_value(wBar[i], 0, LV_ANIM_OFF);
       setText(wPct[i], "--");
     }
+  }
+  bool ibc = ibcShown(s);
+  placeTankCards(ibc ? cv::NUM_TANKS + 1 : cv::NUM_TANKS);
+  if (ibc) {
+    lv_bar_set_value(wBar[W_IBC], (int)s.ibc.pct, LV_ANIM_ON);
+    setBarColor(wBar[W_IBC], tankColor(0, s.ibc.pct));
+    setText(wPct[W_IBC], "%d%%", (int)(s.ibc.pct + 0.5f));
+    setText(wLitres, "%u L", (unsigned)s.ibc.litres);
   }
   for (int i = 0; i < cv::NUM_PUMPS; i++) {
     const cv::Pump &pm = s.pump[i];

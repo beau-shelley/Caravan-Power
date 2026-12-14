@@ -39,7 +39,32 @@ static void placeTempRows(int rows) {
     lv_obj_align(tVal[i], LV_ALIGN_TOP_RIGHT, 0, y);
   }
 }
-static lv_obj_t *tkBar[cv::NUM_TANKS], *tkPct[cv::NUM_TANKS], *tkName[cv::NUM_TANKS];
+// Water tanks, plus the IBC on the block (last slot), which only appears while
+// the hub hears its sensor with a good reading (never while the van is away).
+constexpr int TK_IBC = cv::NUM_TANKS;
+static lv_obj_t *tkBar[cv::NUM_TANKS + 1], *tkPct[cv::NUM_TANKS + 1], *tkName[cv::NUM_TANKS + 1];
+static int tkSlots = -1, tkInner = 0, tkBarH = 0;
+
+// Spread `n` tank columns across the Water card (n = NUM_TANKS or NUM_TANKS + 1).
+static void placeTanks(int n) {
+  if (n == tkSlots) return;
+  tkSlots = n;
+  int slot = tkInner / n, barW = LARGE ? 60 : 48;
+  if (barW > slot - 14) barW = slot - 14;
+  for (int i = 0; i <= TK_IBC; i++) {
+    bool show = i < n;
+    lv_obj_t *o[3] = {tkBar[i], tkPct[i], tkName[i]};
+    for (auto *x : o) show ? lv_obj_clear_flag(x, LV_OBJ_FLAG_HIDDEN) : lv_obj_add_flag(x, LV_OBJ_FLAG_HIDDEN);
+    if (!show) continue;
+    int x = i * slot;
+    lv_obj_set_width(tkBar[i], barW);
+    lv_obj_set_pos(tkBar[i], x + (slot - barW) / 2, 24);
+    lv_obj_set_width(tkPct[i], slot);
+    lv_obj_set_pos(tkPct[i], x, 24 + tkBarH + 4);
+    lv_obj_set_width(tkName[i], slot - 2);
+    lv_obj_set_pos(tkName[i], x + 1, 24 + tkBarH + (LARGE ? 28 : 22));
+  }
+}
 static lv_obj_t *tilePump[cv::NUM_PUMPS], *tileInv, *tileAc;
 static lv_obj_t *gasBar, *gasPct;
 static uint32_t seenMeta = UINT32_MAX;
@@ -195,23 +220,21 @@ void buildHome(lv_obj_t *p) {
   lv_obj_t *w = card(p, colX(1, 3), BOT_Y, bw, BOT_H, "WATER", col::WATER);
   lv_obj_add_flag(w, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(w, goWater, LV_EVENT_CLICKED, nullptr);
-  constexpr int slot = innerOf(bw) / cv::NUM_TANKS, tankBarW = LARGE ? 60 : 48;
   constexpr int tankBarH = bh - 24 - 46;  // caption above, % and name below
-  for (int i = 0; i < cv::NUM_TANKS; i++) {
-    int x = i * slot;
-    tkBar[i] = vbar(w, tankBarW, tankBarH, col::WATER);
-    lv_obj_set_pos(tkBar[i], x + (slot - tankBarW) / 2, 24);
+  tkInner = innerOf(bw);
+  tkBarH = tankBarH;
+  for (int i = 0; i <= TK_IBC; i++) {
+    tkBar[i] = vbar(w, LARGE ? 60 : 48, tankBarH, col::WATER);
     lv_obj_clear_flag(tkBar[i], LV_OBJ_FLAG_CLICKABLE);
     tkPct[i] = lbl(w, LARGE ? &lv_font_montserrat_20 : &lv_font_montserrat_16, col::TEXT, "--");
-    lv_obj_set_width(tkPct[i], slot);
     lv_obj_set_style_text_align(tkPct[i], LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_pos(tkPct[i], x, 24 + tankBarH + 4);
-    tkName[i] = lbl(w, LARGE ? &lv_font_montserrat_14 : &lv_font_montserrat_12, col::MUTED, app::meta.tankName[i]);
-    lv_obj_set_width(tkName[i], slot - 2);
+    tkName[i] = lbl(w, LARGE ? &lv_font_montserrat_14 : &lv_font_montserrat_12, col::MUTED,
+                    i < TK_IBC ? app::meta.tankName[i] : "IBC");
     lv_label_set_long_mode(tkName[i], LV_LABEL_LONG_DOT);
     lv_obj_set_style_text_align(tkName[i], LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_pos(tkName[i], x + 1, 24 + tankBarH + (LARGE ? 28 : 22));
   }
+  tkSlots = -1;
+  placeTanks(cv::NUM_TANKS);
 
   // ---------------- gas bottle + quick controls. Gas gauge (BMPRO SmartSense)
   // on the left; the pump tiles stacked at half height on the right (plus
@@ -380,6 +403,15 @@ void updateHome() {
       lv_bar_set_value(tkBar[i], 0, LV_ANIM_OFF);
       setText(tkPct[i], "--");
     }
+  }
+  // IBC: only while the hub hears it with a good reading (state is cleared on
+  // every frame and on hub link loss, so this can't go stale).
+  bool ibc = ibcShown(s);
+  placeTanks(ibc ? cv::NUM_TANKS + 1 : cv::NUM_TANKS);
+  if (ibc) {
+    lv_bar_set_value(tkBar[TK_IBC], (int)s.ibc.pct, LV_ANIM_ON);
+    setBarColor(tkBar[TK_IBC], tankColor(0, s.ibc.pct));
+    setText(tkPct[TK_IBC], "%d%%", (int)(s.ibc.pct + 0.5f));
   }
 
   // gas bottle
