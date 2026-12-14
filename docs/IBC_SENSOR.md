@@ -14,9 +14,28 @@ the app, web page show an **IBC** gauge in the Water card.
 - **Never stale.** No echo (probe fault, or water inside the blind zone) shows
   "no reading" instead of a number.
 
-![wiring](img/ibc-sensor-wiring.png)
-
 ## Wiring
+
+Two versions. Same firmware for both; only the sensor's supply and the Echo
+wire differ.
+
+### Small tank (IBC): 3.3 V, no resistors
+
+![small tank wiring](img/tank-sensor-small-3v3.png)
+
+| AJ-SR04M | ESP32 DevKit |
+|---|---|
+| 5V (VCC) | 3V3 |
+| Trig / RX | GPIO 26 |
+| Echo / TX | GPIO 27 (direct: Echo is 3.3 V when the sensor runs on 3.3 V) |
+| GND | GND |
+
+The AJ-SR04M is rated 3.0 to 5.5 V, but its range is shorter at 3.3 V. Fine
+for an IBC (~1.2 m); if it shows "no reading", switch to the 5 V wiring.
+
+### Large tank (Cowra): 5 V with a divider
+
+![large tank wiring](img/tank-sensor-large-5v.png)
 
 | AJ-SR04M | ESP32 DevKit |
 |---|---|
@@ -25,9 +44,15 @@ the app, web page show an **IBC** gauge in the Water card.
 | Echo / TX | 1 kΩ to GPIO 27, plus 2 kΩ from GPIO 27 to GND (Echo is 5 V) |
 | GND | GND |
 
-Power: 12 V through a 1 A inline fuse into a sealed 12 V to 5 V USB buck,
-USB cable into the DevKit. About 50 mA at 12 V. Leave the sensor's mode
-resistor pads alone (factory trigger/echo mode).
+Full range (up to ~4.5 m). Probe through the tank roof or hatch, at least
+30 cm from the wall; the probe cable is 2.5 m, so the ESP32 box sits at the
+tank top.
+
+### Power (both)
+
+12 V through a 1 A inline fuse into a sealed 12 V to 5 V USB buck, USB cable
+into the DevKit. About 50 mA at 12 V. Leave the sensor's mode resistor pads
+alone (factory trigger/echo mode).
 
 ESP32-C3 SuperMini instead: env `ibc-c3`, Trig GPIO 3, Echo GPIO 4.
 
