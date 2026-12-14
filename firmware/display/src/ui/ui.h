@@ -117,6 +117,8 @@ void confirm(const char *title, const char *msg, void (*onYes)(void *), void *ud
 uint32_t tempColor(int role, float c);
 uint32_t socColor(float soc);
 uint32_t tankColor(int i, float pct);
+// The IBC tank on the block is shown only while its sensor is heard with an echo.
+inline bool ibcShown(const cv::State &s) { return s.ibc.online && !s.ibc.noEcho; }
 uint32_t gasColor(float pct);
 void fmtDuration(char *buf, size_t n, int32_t minutes);
 
