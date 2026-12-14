@@ -85,7 +85,8 @@ fun PowerContent(
             return@Column
         }
         BatteryDetailCard(s, meta, outlook)
-        ChargingCard(s, meta)
+        // Only sources that are charging are shown (Beau 2026-12-13): no Solar card at night.
+        if (s.sol.any { it.charging }) ChargingCard(s, meta)
         if (s.bat.acOn) MainsCard(s.bat)
         LoadsCard(s.bat)
         ChartCard(history, stale)
@@ -156,11 +157,14 @@ private fun ChargingCard(s: HubState, meta: Meta) {
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Every controller gets a tile here (unlike Home, which hides idle ones), offline ones greyed.
-            s.sol.forEachIndexed { i, p -> SolarTile(meta.solarNames.getOrElse(i) { "Solar ${i + 1}" }, p, total) }
+            // Only controllers putting charge in get a tile; idle and offline ones are hidden, as on Home.
+            s.sol.forEachIndexed { i, p -> if (p.charging) SolarTile(meta.solarNames.getOrElse(i) { "Solar ${i + 1}" }, p, total) }
         }
     }
 }
+
+/** Putting charge in: same rule as Home's solar rows (and the touchscreen hiding 0 W rows). */
+private val Solar.charging get() = on && (a >= 0.3 || w >= 5)
 
 /** Colour of a charge state, as on the touchscreen: bulk yellow, absorption lime, float green. */
 private fun stateColor(p: Solar) = when {
@@ -189,7 +193,7 @@ private fun SolarTile(name: String, p: Solar, total: Double) {
             // Watts and the day's totals are secondary: amps are what goes into the battery.
             Text(if (p.on) listOfNotNull(
                     "${p.w.toInt()} W",
-                    if (p.pv >= 0) "panel ${fmt1(p.pv)} V" else null,
+                    if (p.pv > 0) "panel ${fmt1(p.pv)} V" else null,
                     // The roof comes through the BMPRO, which gives no day totals: leave them off rather than show 0.
                     if (hasTotals) "${fmt2(p.yieldKwh)} kWh today" else null,
                     if (hasTotals) "peak ${p.peakW.toInt()} W" else null,
