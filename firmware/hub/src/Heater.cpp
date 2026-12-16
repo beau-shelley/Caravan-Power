@@ -21,6 +21,11 @@ bool gTaskStarted = false, gListening = false;
 char gAddr[18] = {};
 uint16_t gPass = cv::airheater::DEFAULT_PASSKEY;
 volatile bool gRetarget = false;
+// Failed connects in a row. Each try stops the Bluetooth scan for up to 8 s,
+// so with the heater switched off or out of range, trying every 15 s blinded
+// the scan half the time (SmartShunt, solar, thermometers all dropped out).
+// After 3 misses it tries once a minute.
+uint8_t gFailures = 0;
 
 NimBLEClient *gClient = nullptr;
 NimBLERemoteCharacteristic *gChr = nullptr;
@@ -114,6 +119,10 @@ void connectNow() {
   if (!gClient) {
     gClient = NimBLEDevice::createClient();
     blec::setConnectTimeoutSec(gClient, 8);
+    // 100-150 ms connection interval (NimBLE's default is 30-50 ms): a status
+    // poll every 2 s needs no more, and every connection event takes radio
+    // time from the scan that hears the SmartShunt and solar controllers.
+    gClient->setConnectionParams(80, 120, 0, 400);
   }
   gChr = nullptr;
   logLine(String("connecting to ") + gAddr);
@@ -121,9 +130,11 @@ void connectNow() {
   bool ok = gClient->connect(blec::makeAddr(std::string(gAddr)));
   ble::resumeScan();
   if (!ok) {
-    logLine("connect failed - retrying in 15 s");
+    gFailures++;
+    logLine(String("connect failed - retrying in ") + (gFailures < 3 ? 15 : 60) + " s");
     return;
   }
+  gFailures = 0;
   NimBLERemoteService *svc = gClient->getService(NimBLEUUID(cv::airheater::SERVICE_UUID));
   NimBLERemoteCharacteristic *c = svc ? svc->getCharacteristic(NimBLEUUID(cv::airheater::CHAR_UUID)) : nullptr;
   if (!c) {
@@ -154,10 +165,11 @@ void task(void *) {
       if (gClient && gClient->isConnected()) gClient->disconnect();
       gChr = nullptr;
       nextTry = 0;
+      gFailures = 0;
     }
     bool up = gClient && gClient->isConnected() && gChr;
     if (!up && gAddr[0] && (int32_t)(millis() - nextTry) >= 0) {
-      nextTry = millis() + 15000;
+      nextTry = millis() + (gFailures < 3 ? 15000 : 60000);
       // One connect at a time (the BMPRO task pauses the same scan).
       bool locked = ble::lockConnect();
       beat(BEAT_HEATER);  // may have waited up to 60 s for the BMPRO's connect

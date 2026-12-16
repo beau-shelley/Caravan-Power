@@ -348,6 +348,9 @@ void bleTask(void *) {
       if (!gClient) {
         gClient = NimBLEDevice::createClient();
         blec::setConnectTimeoutSec(gClient, 8);  // NimBLE 2 takes ms: a raw 8 meant 8 ms
+        // 100-150 ms connection interval (default 30-50 ms): ~2 frames/s needs
+        // no more, and it leaves more radio time for the scan (SmartShunt, solar).
+        gClient->setConnectionParams(80, 120, 0, 400);
       }
       uint8_t type = gTargetType;
       // One connect at a time (the heater task pauses the same scan).
