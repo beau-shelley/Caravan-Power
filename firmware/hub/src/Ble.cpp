@@ -18,6 +18,10 @@ bool gStarted = false;
 bool gWantScan = false;
 SemaphoreHandle_t gConnectMux = nullptr;
 volatile uint32_t gAdverts = 0;  // adverts heard since boot (scan watchdog)
+bool gActive = false;            // current scan mode (see begin())
+constexpr uint32_t ACTIVE_FIRST_MS = 30000;   // active for the first 30 s after boot
+constexpr uint32_t ACTIVE_EVERY_MS = 120000;  // then a burst every 2 min...
+constexpr uint32_t ACTIVE_BURST_MS = 5000;    // ...lasting 5 s
 
 void dispatch(NimBLEAdvertisedDevice *d) {
   gAdverts++;
@@ -87,9 +91,17 @@ void begin() {
   scan->setAdvertisedDeviceCallbacks(new ScanCb(), true);
 #endif
   scan->setMaxResults(0);  // callbacks only - don't accumulate results in RAM
-  // Active scans ask each device for its name (a scan request). The survey
-  // build only listens, so it never transmits anything at other devices.
-  scan->setActiveScan(!survey::kOn);
+  // Passive (listen-only) most of the time. In an active scan NimBLE holds
+  // back every advert from a connectable device (SmartShunt, SmartSolar,
+  // heater...) until that device's scan response arrives, and drops it if the
+  // response is missed - the controller also backs off its scan requests - so
+  // the SmartShunt went "--" for 15-30 s at a time while VictronConnect read
+  // it fine. Victron and sensor readings are all in the advert itself. Names
+  // (ThermoPro is recognised by name; finder lists) come from scan responses,
+  // so a short active burst runs at start-up and then every 2 min, see
+  // activeBurst(). The survey build never sends scan requests at all.
+  scan->setActiveScan(false);
+  gActive = false;
   scan->setInterval(160);  // 100 ms
   scan->setWindow(60);     // 37.5 ms: leaves the shared radio free for Wi-Fi
 }
@@ -130,10 +142,26 @@ void unlockConnect() {
   if (gConnectMux) xSemaphoreGive(gConnectMux);
 }
 
+// Switch between passive and active scanning (names) on a schedule. Only
+// when no connect is in progress: a connect pauses the scan on purpose.
+static void activeBurst(uint32_t now) {
+  if (survey::kOn) return;
+  bool want = now < ACTIVE_FIRST_MS || (now - ACTIVE_FIRST_MS) % ACTIVE_EVERY_MS < ACTIVE_BURST_MS;
+  if (want == gActive) return;
+  if (!lockConnect(0)) return;
+  NimBLEScan *scan = NimBLEDevice::getScan();
+  scan->stop();
+  scan->setActiveScan(want);
+  gActive = want;
+  resumeScan();
+  unlockConnect();
+}
+
 void watchdog(uint32_t now) {
   static uint32_t lastCount = 0, lastAdvertMs = 0, nextCheck = 0;
   static uint8_t kicks = 0;
   if (!gStarted || !gWantScan) return;
+  activeBurst(now);
   if ((int32_t)(now - nextCheck) < 0) return;
   nextCheck = now + 5000;
   uint32_t c = gAdverts;

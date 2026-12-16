@@ -56,7 +56,8 @@ void unlockConnect();
 // should be running (Bluetooth wedged, no crash), it restarts the scan after
 // 60 s and again at 2 min; at 5 min it restarts the hub. Only arms once an
 // advert has been heard since boot, so a bench with nothing in range never
-// restart-loops.
+// restart-loops. Also switches the scan between passive (normal) and short
+// active bursts that collect device names (see Ble.cpp begin()).
 void watchdog(uint32_t now);
 
 }  // namespace ble

@@ -31,8 +31,15 @@ struct ShuntSlot {
   uint32_t lastMs = 0;
   uint32_t packets = 0;
   uint32_t lastLogMs = 0;
+  uint32_t maxGapMs = 0;   // longest silence since the last log line
+  uint32_t logPackets = 0; // packets at the last log line
 };
 ShuntSlot gShunt;
+// No SmartShunt packet for this long = battery offline ("--"). Same as the
+// solar controllers: the scan only listens part of the time (Wi-Fi shares the
+// radio, and BMPRO/heater connects pause it), so gaps of 10-20 s happen and
+// 15 s made the battery flicker offline.
+constexpr uint32_t SHUNT_STALE_MS = 30000;
 constexpr int8_t SHUNT_SLOT = cv::NUM_SOLAR;  // "slot" in victron_seen
 
 struct SeenDev {
@@ -94,16 +101,23 @@ void onAdvert(const ble::Advert &a) {
     cv::VictronBattery b;
     if (cv::victronDecrypt(adv, gShunt.key, dec, n) && cv::victronDecodeBattery(dec, n, b) && b.v >= 8 &&
         b.v <= 70) {
+      uint32_t now = millis();
       portENTER_CRITICAL(&gLock);
+      if (gShunt.lastMs && now - gShunt.lastMs > gShunt.maxGapMs) gShunt.maxGapMs = now - gShunt.lastMs;
       gShunt.bat = b;
-      gShunt.lastMs = millis();
+      gShunt.lastMs = now;
       gShunt.packets++;
       portEXIT_CRITICAL(&gLock);
       matched = SHUNT_SLOT;
-      if (!gShunt.lastLogMs || millis() - gShunt.lastLogMs >= 10000) {
-        gShunt.lastLogMs = millis();
-        Serial.printf("[victron] shunt %s: %.2f V %.2f A, %.1f%%, %ld min left, rssi %d\n", addr, b.v, b.a, b.soc,
-                      (long)b.ttgMin, a.rssi);
+      // Once a minute: the reading, plus how many packets got through and the
+      // longest silence, so a USB log shows how close it came to dropping out.
+      if (!gShunt.lastLogMs || now - gShunt.lastLogMs >= 60000) {
+        Serial.printf("[victron] shunt %s: %.2f V %.2f A, %.1f%%, %ld min left, rssi %d, %lu packets, longest gap %lu s\n",
+                      addr, b.v, b.a, b.soc, (long)b.ttgMin, a.rssi,
+                      (unsigned long)(gShunt.packets - gShunt.logPackets), (unsigned long)(gShunt.maxGapMs / 1000));
+        gShunt.lastLogMs = now;
+        gShunt.logPackets = gShunt.packets;
+        gShunt.maxGapMs = 0;
       }
     }
   }
@@ -177,7 +191,7 @@ bool VictronBleRx::setShunt(const char *addr, const char *keyHex) {
 
 bool VictronBleRx::pollShunt(cv::VictronBattery &out, uint32_t &seq) {
   portENTER_CRITICAL(&gLock);
-  bool fresh = gShunt.configured && gShunt.lastMs && millis() - gShunt.lastMs < 15000;
+  bool fresh = gShunt.configured && gShunt.lastMs && millis() - gShunt.lastMs < SHUNT_STALE_MS;
   if (fresh) out = gShunt.bat;
   seq = gShunt.packets;
   portEXIT_CRITICAL(&gLock);

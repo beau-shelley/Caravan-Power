@@ -15,7 +15,7 @@ class VictronBleRx {
   void poll(int i, cv::Solar &out);  // copies fresh data; offline after 30 s silence
   // SmartShunt (battery monitor record). "" key = none.
   bool setShunt(const char *addr, const char *keyHex);
-  // Latest SmartShunt reading if one came in the last 15 s. seq goes up with
+  // Latest SmartShunt reading if one came in the last 30 s. seq goes up with
   // every new packet, so a caller can tell a new reading from the same one.
   bool pollShunt(cv::VictronBattery &out, uint32_t &seq);
   void resetDaily();                 // peak power is tracked here, reset at midnight
