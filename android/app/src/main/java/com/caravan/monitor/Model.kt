@@ -222,6 +222,9 @@ data class Meta(
     val fw: String = "",
     /** Touchscreen dim timeout in seconds (0 = never), or -1 if the hub firmware doesn't support it yet. */
     val screenSleepSec: Int = -1,
+    /** Touchscreen night brightness %: in use and idle. -1 if the hub firmware doesn't support it yet. */
+    val nightUsePct: Int = -1,
+    val nightIdlePct: Int = -1,
     /** A disarm code is set for the touchscreen (the phone never needs it). */
     val secCodeSet: Boolean = false,
     /** Battery bank size in Ah; the hub works out % and time left from it. 0 = not known yet. */
@@ -250,6 +253,8 @@ data class Meta(
                 remoteControl = o.optBoolean("rc", true),
                 fw = o.optString("fw"),
                 screenSleepSec = o.optInt("ss", -1),
+                nightUsePct = o.optInt("bu", -1),
+                nightIdlePct = o.optInt("bi", -1),
                 secCodeSet = o.optBoolean("sc"),
                 batteryAh = Math.round(o.optDouble("cap", 0.0)).toInt(),
                 locSrc = o.optInt("ls"),

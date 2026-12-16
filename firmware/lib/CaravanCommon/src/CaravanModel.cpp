@@ -259,6 +259,7 @@ void stateToJson(const State &s, JsonObject o) {
   o["t"] = "state";
   o["ts"] = s.ts;
   o["tz"] = s.tzOff;
+  if (s.night) o["nt"] = 1;
   o["seq"] = s.seq;
 
   JsonObject b = o["bat"].to<JsonObject>();
@@ -381,6 +382,7 @@ void stateToJson(const State &s, JsonObject o) {
 void stateFromJson(State &s, JsonObjectConst o) {
   s.ts = o["ts"] | 0u;
   s.tzOff = o["tz"] | 0;
+  s.night = (o["nt"] | 0) != 0;
   s.seq = o["seq"] | 0u;
 
   JsonObjectConst b = o["bat"];
@@ -642,6 +644,8 @@ void metaToJson(const Meta &m, JsonObject o) {
   o["rc"] = m.remoteControl;
   o["tcal"] = m.tankCal;
   o["ss"] = m.screenSleepSec;
+  o["bu"] = m.nightUsePct;
+  o["bi"] = m.nightIdlePct;
   o["led"] = m.statusLed;
   JsonObject ibc = o["ibc"].to<JsonObject>();
   ibc["e"] = m.ibc.emptyMm;
@@ -673,6 +677,10 @@ void metaFromJson(Meta &m, JsonObjectConst o) {
   m.remoteControl = o["rc"] | m.remoteControl;
   m.tankCal = o["tcal"] | m.tankCal;
   m.screenSleepSec = o["ss"] | m.screenSleepSec;
+  m.nightUsePct = o["bu"] | m.nightUsePct;
+  m.nightIdlePct = o["bi"] | m.nightIdlePct;
+  if (m.nightUsePct < 5 || m.nightUsePct > 100) m.nightUsePct = 40;
+  if (m.nightIdlePct < 5 || m.nightIdlePct > 100) m.nightIdlePct = 10;
   m.statusLed = o["led"] | m.statusLed;
   if (m.statusLed > LED_ON) m.statusLed = LED_OFF;
   if (o["ibc"].is<JsonObjectConst>()) {

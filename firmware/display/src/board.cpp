@@ -20,7 +20,7 @@ constexpr uint8_t REG_PWM = 0x05;
 #ifndef DISPLAY_DIM_PWM
 #define DISPLAY_DIM_PWM 1
 #endif
-constexpr uint8_t PWM_DIM = 0xF0, PWM_FULL = 0x00;
+constexpr uint8_t PWM_FULL = 0x00;
 constexpr int IO_BACKLIGHT = 2;  // IO3 = LCD reset: left high, never pulsed
 
 esp_lcd_panel_handle_t gPanel = nullptr;
@@ -30,6 +30,8 @@ lv_indev_drv_t gIndevDrv;
 uint8_t gExio = 0xff;
 bool gBacklight = false;
 bool gPwmUsed = false;      // PWM register written since boot
+uint8_t gPwmVal = PWM_FULL; // last value written to REG_PWM
+uint8_t gAwakePct = 100, gDimPct = 6;  // brightness awake / dimmed (6 % = the old fixed dim level)
 bool gSwallowTouch = false; // current touch woke the screen: don't pass it to LVGL
 uint32_t gLastTouchMs = 0;
 uint8_t gTouchAddr = 0;
@@ -222,20 +224,39 @@ void begin() {
   gLastTouchMs = millis();
 }
 
+// Writes the PWM register only when the level actually changes, and never
+// while the screen has only ever been at full brightness (see begin()).
+static void applyBrightness() {
+#if DISPLAY_DIM_PWM
+  uint8_t pct = gBacklight ? gAwakePct : gDimPct;
+  uint8_t val = pct >= 100 ? PWM_FULL : (uint8_t)(255 - pct * 255 / 100);
+  if (val == PWM_FULL && !gPwmUsed) return;
+  if (gPwmUsed && val == gPwmVal) return;
+  if (exioWrite(REG_PWM, val)) {
+    gPwmVal = val;
+    gPwmUsed = true;
+  }
+#else
+  exioPin(IO_BACKLIGHT, gBacklight);
+#endif
+}
+
 void backlight(bool on) {
   if (on == gBacklight) return;
   gBacklight = on;
-#if DISPLAY_DIM_PWM
-  if (!on) {
-    exioWrite(REG_PWM, PWM_DIM);
-    gPwmUsed = true;
-  } else if (gPwmUsed) {
-    exioWrite(REG_PWM, PWM_FULL);
-  }
-#else
-  exioPin(IO_BACKLIGHT, on);
-#endif
+  applyBrightness();
   if (on) gLastTouchMs = millis();
+}
+
+void setBrightness(uint8_t awakePct, uint8_t dimPct) {
+  if (awakePct < 5) awakePct = 5;
+  if (awakePct > 100) awakePct = 100;
+  if (dimPct < 5) dimPct = 5;
+  if (dimPct > 100) dimPct = 100;
+  if (awakePct == gAwakePct && dimPct == gDimPct) return;
+  gAwakePct = awakePct;
+  gDimPct = dimPct;
+  applyBrightness();
 }
 bool backlightOn() { return gBacklight; }
 uint32_t lastTouchMs() { return gLastTouchMs; }

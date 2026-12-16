@@ -169,6 +169,7 @@ struct ActiveAlert {
 struct State {
   uint32_t ts = 0;      // unix time from hub (NTP)
   int32_t tzOff = 0;    // hub's local time offset from UTC in seconds (DST aware)
+  bool night = false;   // sun has set at the van (hub works it out; false until the clock is set)
   uint32_t seq = 0;
   Solar solar[NUM_SOLAR];
   Battery bat;
@@ -297,6 +298,9 @@ struct Meta {
   bool tankCal = false;  // true when tanks are wired taps that need calibrating
   bool secCodeSet = false;  // a disarm code is set for the touchscreen (set from the phone)
   uint16_t screenSleepSec = 300;  // touchscreen dims after this many idle seconds, 0 = never (set from the phone)
+  // Touchscreen at night (after sunset): brightness % while in use and when
+  // idle. In the day it stays at full brightness and doesn't dim.
+  uint8_t nightUsePct = 40, nightIdlePct = 10;
   IbcCal ibc;  // IBC tank size + empty/full distances (set from the phone)
   uint8_t statusLed = LED_OFF;  // hub's on-board status light (LedMode, set from the phone); off by default, too bright in the van
   char fw[16] = "1.0.0";

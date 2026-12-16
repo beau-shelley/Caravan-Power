@@ -488,9 +488,15 @@ void hub::handleCommand(JsonObjectConst cmd, Source src, JsonDocument &reply) {
   } else if (!strcmp(c, "display_set")) {
     // Touchscreen preferences live on the hub so they can be set from the phone.
     // sleep: idle seconds before the screen dims right down, 0 = never.
-    long sleep = cmd["sleep"] | -1L;
-    if (sleep < 0 || sleep > 14400) return replyErr(reply, "sleep must be 0-14400 seconds");
-    gConfig.meta.screenSleepSec = (uint16_t)sleep;
+    // bu / bi: night brightness % in use / idle (5-100). Each is optional.
+    long sleep = cmd["sleep"] | -2L, bu = cmd["bu"] | -2L, bi = cmd["bi"] | -2L;
+    if (sleep == -2 && bu == -2 && bi == -2) return replyErr(reply, "nothing to set");
+    if (sleep != -2 && (sleep < 0 || sleep > 14400)) return replyErr(reply, "sleep must be 0-14400 seconds");
+    if (bu != -2 && (bu < 5 || bu > 100)) return replyErr(reply, "brightness must be 5-100 %");
+    if (bi != -2 && (bi < 5 || bi > 100)) return replyErr(reply, "brightness must be 5-100 %");
+    if (sleep != -2) gConfig.meta.screenSleepSec = (uint16_t)sleep;
+    if (bu != -2) gConfig.meta.nightUsePct = (uint8_t)bu;
+    if (bi != -2) gConfig.meta.nightIdlePct = (uint8_t)bi;
     configChanged();
     cv::metaToJson(gConfig.meta, reply.to<JsonObject>());
   } else if (!strcmp(c, "led_set")) {

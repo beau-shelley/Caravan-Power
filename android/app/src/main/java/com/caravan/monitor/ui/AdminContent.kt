@@ -58,6 +58,7 @@ import com.caravan.monitor.Secure
 /** Hub status light modes, by led_set value. */
 private val LED_OPTIONS = listOf("Off", "Alarms only (red flash)", "On (status colours)")
 private val SLEEP_OPTIONS = listOf(10, 20, 30, 60, 300, 900, 1800, 3600, 0)
+private val BRIGHT_OPTIONS = listOf(5, 10, 15, 20, 30, 40, 50, 60, 80, 100)
 private val MAC = Regex("^([0-9a-f]{2}:){5}[0-9a-f]{2}$")
 /** The hub's victron_set slot for the SmartShunt (after the three solar slots). */
 private const val SHUNT_SLOT = 3
@@ -395,11 +396,25 @@ fun AdminContent(
         // ---------------------------------------------------------------- touchscreen
         SectionCard("Touchscreen", Accent.climate) {
             if (meta.screenSleepSec >= 0) {
-                Text("Screen dims after", style = MaterialTheme.typography.labelMedium, color = Accent.muted)
+                Text(if (meta.nightUsePct >= 0) "At night, screen dims after" else "Screen dims after",
+                    style = MaterialTheme.typography.labelMedium, color = Accent.muted)
                 Picker(sleepLabel(meta.screenSleepSec),
                     (SLEEP_OPTIONS + meta.screenSleepSec).distinct().sortedBy { if (it == 0) Int.MAX_VALUE else it }.map { it to sleepLabel(it) }) {
                     cmd("display_set", "sleep" to it)
                 }
+                Spacer(Modifier.height(8.dp))
+            }
+            if (meta.nightUsePct >= 0 && meta.nightIdlePct >= 0) {
+                Text("Night brightness in use", style = MaterialTheme.typography.labelMedium, color = Accent.muted)
+                Picker("${meta.nightUsePct}%", (BRIGHT_OPTIONS + meta.nightUsePct).distinct().sorted().map { it to "$it%" }) {
+                    cmd("display_set", "bu" to it)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text("Night brightness when idle", style = MaterialTheme.typography.labelMedium, color = Accent.muted)
+                Picker("${meta.nightIdlePct}%", (BRIGHT_OPTIONS + meta.nightIdlePct).distinct().sorted().map { it to "$it%" }) {
+                    cmd("display_set", "bi" to it)
+                }
+                Hint("In the day the screen stays at full brightness and doesn't dim. Night starts at sunset.")
                 Spacer(Modifier.height(8.dp))
             }
             if (meta.statusLed >= 0) {

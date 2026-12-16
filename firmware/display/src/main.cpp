@@ -43,7 +43,7 @@ void setup() {
 }
 
 static void sleepLogic() {
-  // Wake for any new un-acknowledged warning/alarm; otherwise dim right down
+  // Wake for any new un-acknowledged warning/alarm; otherwise, at night, dim
   // after the idle time set on the phone (the backlight is the biggest load).
   static uint8_t lastUnacked = 0;
   uint8_t unacked = 0;
@@ -52,8 +52,20 @@ static void sleepLogic() {
   if (unacked > lastUnacked && !board::backlightOn()) board::backlight(true);
   lastUnacked = unacked;
 
+  // Day/night comes from the hub (sunset at the van). Kept through a hub
+  // link drop (the state is cleared then), so the screen doesn't flare up at night.
+  static bool night = false;
+  if (app::state.ts) night = app::state.night;
+  if (night) {
+    board::setBrightness(app::meta.nightUsePct, app::meta.nightIdlePct);
+  } else {
+    // Day: full brightness and no idle dimming, as if always in use.
+    board::setBrightness(100, 100);
+    if (!board::backlightOn()) board::backlight(true);
+  }
+
   int secs = ui::sleepSeconds();
-  if (secs > 0 && board::backlightOn() && unacked == 0 &&
+  if (night && secs > 0 && board::backlightOn() && unacked == 0 &&
       millis() - board::lastTouchMs() > (uint32_t)secs * 1000UL) {
     board::backlight(false);
   }
