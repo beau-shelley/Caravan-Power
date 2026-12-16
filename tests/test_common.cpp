@@ -75,6 +75,43 @@ static void testVeDirect() {
   CHECK(q.badBlocks() == 1);
 }
 
+// Fridge rules watch a 1 h average ("food" temperature), so packing shopping
+// with the door open doesn't alarm, but a fridge that stops cooling still does.
+static void testFridgeFood() {
+  RuleSet rs;
+  Rule r;
+  strcpy(r.name, "Fridge warm");
+  r.metric = M_TEMP_FRIDGE;
+  r.cmp = CMP_GT;
+  r.threshold = 6;
+  r.hysteresis = 1;
+  r.delaySec = 1200;
+  r.sev = SEV_ALARM;
+  rs.upsert(r);
+  auto run = [&](float (*air)(int min), int minutes, int &firstAlarmMin) {
+    State s;
+    s.temp[TEMP_FRIDGE].online = true;
+    AlertEngine e;
+    firstAlarmMin = -1;
+    for (int sec = 0; sec <= minutes * 60; sec += 2) {  // hub evaluates every couple of seconds
+      s.temp[TEMP_FRIDGE].c = air(sec / 60);
+      e.evaluate(s, rs, (uint32_t)sec * 1000u, 1000 + sec);
+      if (s.alertCount && firstAlarmMin < 0) firstAlarmMin = sec / 60;
+    }
+  };
+  int at;
+  // 3 C fridge, door open 10 min (air 18 C), then 20 min with the air at
+  // 8 C while the shopping cools, then back to normal.
+  run([](int m) { return m < 60 ? 3.0f : m < 70 ? 18.0f : m < 90 ? 8.0f : 3.0f; }, 240, at);
+  CHECK(at < 0);
+  // Fridge stops: air climbs 3 C/h from 3 C. Alarms, within ~2.5 h.
+  run([](int m) { return 3.0f + m * 0.05f; }, 300, at);
+  CHECK(at > 0 && at < 150);
+  // A fridge that is properly warm alarms on the food temperature.
+  run([](int m) { return m < 5 ? 3.0f : 12.0f; }, 180, at);
+  CHECK(at > 20 && at < 90);
+}
+
 static void testAlerts() {
   State s;
   s.bat.online = true;
@@ -1261,6 +1298,7 @@ int main() {
   testHeaterReal();
   testVeDirect();
   testAlerts();
+  testFridgeFood();
   testAlertLevels();
   testJsonRoundTrip();
   testSoc();

@@ -279,7 +279,7 @@ object Metrics {
         Metric("solar2_a", "Solar 2", "A", 1.0),
         Metric("temp_in", "Inside temp", "°C", 0.5),
         Metric("temp_out", "Outside temp", "°C", 0.5),
-        Metric("temp_fridge", "Fridge temp", "°C", 0.5),
+        Metric("temp_fridge", "Fridge food temp", "°C", 0.5),
         Metric("tank1", "Tank 1", "%", 5.0),
         Metric("tank2", "Tank 2", "%", 5.0),
         Metric("tank3", "Tank 3", "%", 5.0),
@@ -304,7 +304,7 @@ object Metrics {
         "solar2_a", "solar2_w" -> meta.solarNames.getOrNull(1) ?: byKey(key).label
         "temp_in" -> "${meta.tempNames.getOrNull(0) ?: "Inside"} temp"
         "temp_out" -> "${meta.tempNames.getOrNull(1) ?: "Outside"} temp"
-        "temp_fridge" -> "${meta.tempNames.getOrNull(2) ?: "Fridge"} temp"
+        "temp_fridge" -> "${meta.tempNames.getOrNull(2) ?: "Fridge"} food temp"
         "tank1" -> meta.tankNames.getOrNull(0) ?: byKey(key).label
         "tank2" -> meta.tankNames.getOrNull(1) ?: byKey(key).label
         "tank3" -> meta.tankNames.getOrNull(2) ?: byKey(key).label
