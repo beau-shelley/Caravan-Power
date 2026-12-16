@@ -69,4 +69,10 @@ class NmeaParser {
 // Great-circle distance in km.
 float distanceKm(float lat1, float lon1, float lat2, float lon2);
 
+// Sun's height above the horizon in degrees at unix time utc (about 0.1
+// degree accurate, plenty for day/night). Below -0.833 = the sun has set.
+float sunElevationDeg(uint32_t utc, float lat, float lon);
+// Night = sun set (elevation < -0.833 deg, the sunrise/sunset definition).
+inline bool isNight(uint32_t utc, float lat, float lon) { return sunElevationDeg(utc, lat, lon) < -0.833f; }
+
 }  // namespace cv

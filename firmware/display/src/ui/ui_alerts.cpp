@@ -376,9 +376,11 @@ void updateSettings() {
     if (app::meta.remoteControl) lv_obj_add_state(sRemote, LV_STATE_CHECKED);
     else lv_obj_clear_state(sRemote, LV_STATE_CHECKED);
     int ss = app::meta.screenSleepSec;
-    if (!ss) setText(sSleep, "Screen never dims  " LV_SYMBOL_RIGHT " change on phone");
-    else if (ss < 60) setText(sSleep, "Screen dims after %d s  " LV_SYMBOL_RIGHT " change on phone", ss);
-    else setText(sSleep, "Screen dims after %d min  " LV_SYMBOL_RIGHT " change on phone", ss / 60);
+    int bu = app::meta.nightUsePct, bi = app::meta.nightIdlePct;
+    // Day: full brightness, never dims. Night: set on the phone.
+    if (!ss) setText(sSleep, "Screen: full by day, %d%% at night", bu);
+    else if (ss < 60) setText(sSleep, "Screen: full by day, night %d%% (%d%% after %d s)", bu, bi, ss);
+    else setText(sSleep, "Screen: full by day, night %d%% (%d%% after %d min)", bu, bi, ss / 60);
   }
   if (s.ip[0]) setText(sUrl, "http://caravan.local   or   http://%s", s.ip);
   else setText(sUrl, "http://caravan.local");

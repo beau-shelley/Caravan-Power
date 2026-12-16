@@ -377,6 +377,19 @@ static void testJsonRoundTrip() {
   Meta m5;
   metaFromJson(m5, ld.as<JsonObjectConst>());
   CHECK(m5.statusLed == LED_ALARM);
+  CHECK(m3.nightUsePct == 40 && m3.nightIdlePct == 10);  // older hub: defaults
+  m4.nightUsePct = 60;
+  m4.nightIdlePct = 5;
+  metaToJson(m4, ld.to<JsonObject>());
+  metaFromJson(m5, ld.as<JsonObjectConst>());
+  CHECK(m5.nightUsePct == 60 && m5.nightIdlePct == 5);
+  State ns;
+  ns.night = true;
+  JsonDocument nd;
+  stateToJson(ns, nd.to<JsonObject>());
+  State ns2;
+  stateFromJson(ns2, nd.as<JsonObjectConst>());
+  CHECK(ns2.night);
 }
 
 static void testSoc() {
@@ -715,6 +728,15 @@ static void testWeather() {
   CHECK(!feed("$GNRMC,051231.00,A,3236.0720,S,14935.2020,E,0.02,,141126,,,A*00\r\n"));  // bad checksum
   CHECK(!feed(withSum("GPGGA,051231.00,3236.0720,S,14935.2020,E,1,08,1.0,450.0,M,,M,,").c_str()));
   NEAR(distanceKm(-33.8688f, 151.2093f, -37.8136f, 144.9631f), 713.4f, 3.0f);  // Sydney-Melbourne
+  // Sun at Yellow Rock NSW, 16 Dec 2026 (sunrise ~5:40 am, sunset ~8:05 pm AEDT = UTC+11).
+  const float yrLat = -33.69f, yrLon = 150.62f;
+  CHECK(!isNight(1797386400, yrLat, yrLon));  // 1:00 pm
+  NEAR(sunElevationDeg(1797386400, yrLat, yrLon), 79.0f, 2.0f);  // near the summer noon peak
+  CHECK(!isNight(1797409800, yrLat, yrLon));  // 7:30 pm
+  CHECK(isNight(1797413400, yrLat, yrLon));   // 8:30 pm
+  CHECK(isNight(1797418800, yrLat, yrLon));   // 10:00 pm
+  CHECK(isNight(1797444000, yrLat, yrLon));   // 5:00 am
+  CHECK(!isNight(1797449400, yrLat, yrLon));  // 6:30 am
   CHECK(!strcmp(auStateAbbrev("New South Wales"), "NSW"));
   CHECK(!strcmp(auStateAbbrev("Somewhere"), "Somewhere"));
   char gp[160];

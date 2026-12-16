@@ -279,6 +279,17 @@ void Net::loop(cv::State &s) {
     gmtime_r(&now, &ut);
     ut.tm_isdst = lt.tm_isdst;
     s.tzOff = (int32_t)(now - mktime(&ut));
+    // Day/night for the touchscreen's brightness: real sunset at the weather
+    // location; without one, 7 pm to 6 am local time.
+    const LocationCfg &loc = gConfig.location;
+    if (loc.src != cv::LOC_NONE) {
+      s.night = cv::isNight(s.ts, loc.lat, loc.lon);
+    } else {
+      int hr = lt.tm_hour;
+      s.night = hr >= 19 || hr < 6;
+    }
+  } else {
+    s.night = false;  // no clock yet: treat as day (full brightness)
   }
 }
 

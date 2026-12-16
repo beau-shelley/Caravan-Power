@@ -260,4 +260,23 @@ float distanceKm(float lat1, float lon1, float lat2, float lon2) {
   return 2 * r * std::asin(std::sqrt(a));
 }
 
+float sunElevationDeg(uint32_t utc, float lat, float lon) {
+  // Low-precision solar position (US Naval Observatory / Astronomical Almanac).
+  const double d2r = 3.14159265358979 / 180.0;
+  double d = utc / 86400.0 - 10957.5;  // days since 2000-01-01 12:00 UTC
+  double g = std::fmod(357.529 + 0.98560028 * d, 360.0) * d2r;    // mean anomaly
+  double q = std::fmod(280.459 + 0.98564736 * d, 360.0);          // mean longitude
+  double L = (q + 1.915 * std::sin(g) + 0.020 * std::sin(2 * g)) * d2r;  // ecliptic longitude
+  double e = (23.439 - 0.00000036 * d) * d2r;                     // obliquity
+  double ra = std::atan2(std::cos(e) * std::sin(L), std::cos(L));
+  double dec = std::asin(std::sin(e) * std::sin(L));
+  double gmst = std::fmod(18.697374558 + 24.06570982441908 * d, 24.0) * 15.0;  // degrees
+  double ha = (gmst + lon) * d2r - ra;                            // local hour angle
+  double la = lat * d2r;
+  double s = std::sin(la) * std::sin(dec) + std::cos(la) * std::cos(dec) * std::cos(ha);
+  if (s > 1) s = 1;
+  if (s < -1) s = -1;
+  return (float)(std::asin(s) / d2r);
+}
+
 }  // namespace cv
