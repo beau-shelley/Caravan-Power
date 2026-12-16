@@ -275,14 +275,14 @@ const METRICS = [
   ["bat_v", "Battery voltage", "V", 0.1], ["bat_soc", "Battery charge", "%", 1], ["bat_a", "Battery current", "A", 1],
   ["load_a", "Load current", "A", 1], ["charge_a", "Charge current", "A", 1], ["solar_a", "Solar total", "A", 1],
   ["solar1_a", "Solar 1", "A", 1], ["solar2_a", "Solar 2", "A", 1], ["temp_in", "Inside temp", "°C", 0.5],
-  ["temp_out", "Outside temp", "°C", 0.5], ["temp_fridge", "Fridge temp", "°C", 0.5], ["tank1", "Tank 1", "%", 5],
+  ["temp_out", "Outside temp", "°C", 0.5], ["temp_fridge", "Fridge food temp", "°C", 0.5], ["tank1", "Tank 1", "%", 5],
   ["tank2", "Tank 2", "%", 5], ["tank3", "Tank 3", "%", 5], ["wx_gust", "Forecast gusts", "km/h", 5],
   ["wx_rain", "Forecast rain chance", "%", 10], ["gas", "Gas bottle", "%", 5],
 ].map(([key, label, unit, step]) => ({ key, label, unit, step }));
 const metric = (k) => METRICS.find((m) => m.key === k) || METRICS[0];
 function metricLabel(k) {
   const map = { solar1_a: META.sol[0], solar2_a: META.sol[1], temp_in: META.tmp[0] + " temp", temp_out: META.tmp[1] + " temp",
-    temp_fridge: META.tmp[2] + " temp", tank1: META.tank[0], tank2: META.tank[1], tank3: META.tank[2] };
+    temp_fridge: META.tmp[2] + " food temp", tank1: META.tank[0], tank2: META.tank[1], tank3: META.tank[2] };
   return map[k] || metric(k).label;
 }
 const ACTIONS = [["none", "None"], ["pumps_off", "Turn pumps off"], ["inverter_off", "Turn inverter off"], ["aircon_off", "Turn aircon off"]];
@@ -376,12 +376,15 @@ function step(dtMin) {
 function value(m) {
   const b = S.bat;
   return { bat_v: b.v, bat_soc: b.soc, bat_a: b.a, load_a: b.loadA, charge_a: b.solarA + S.acA, solar_a: (S.sol[0] + S.sol[1]) / 13.4,
-    solar1_a: S.sol[0] / 13.4, solar2_a: S.sol[1] / 13.4, temp_in: S.inside, temp_out: S.outside, temp_fridge: S.fridge,
+    solar1_a: S.sol[0] / 13.4, solar2_a: S.sol[1] / 13.4, temp_in: S.inside, temp_out: S.outside, temp_fridge: S.food,
     tank1: S.tank[0], tank2: S.tank[1], tank3: S.tank[2], wx_gust: 31, wx_rain: 20, gas: S.gas }[m];
 }
 // Stepped rules: each step fires once; drifting inside a step never re-fires;
 // recovering past a step (+ hysteresis) drops back silently and re-arms it.
 function evaluateRules(dtSec) {
+  // Fridge rules use a smoothed "food" temperature (1 h average), like the hub,
+  // so a door left open while packing doesn't trip them.
+  S.food = S.food == null ? S.fridge : S.food + (S.fridge - S.food) * dtSec / (3600 + dtSec);
   for (const r of S.rules) {
     const v = value(r.m), active = S.alerts.find((a) => a.id === r.id), st = steps(r);
     if (!r.en) { if (active) clearAlert(r, v); delete S.pend[r.id]; delete S.esc[r.id]; continue; }

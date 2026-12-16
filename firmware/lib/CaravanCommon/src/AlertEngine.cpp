@@ -12,9 +12,10 @@ void formatAlert(char *buf, size_t n, const Rule &r, float value) {
     return;
   }
   const MetricInfo &mi = metricInfo(r.metric);
+  const char *what = r.metric == M_TEMP_FRIDGE ? "food " : "";
   int dec = mi.step < 1.0f ? 1 : 0;
   if (r.metric == M_BAT_V) dec = 2;
-  snprintf(buf, n, "%s: %.*f%s (%s %.*f)", r.name, dec, value, mi.unit,
+  snprintf(buf, n, "%s: %s%.*f%s (%s %.*f)", r.name, what, dec, value, mi.unit,
            r.cmp == CMP_GT ? ">" : "<", dec, r.threshold);
 }
 
@@ -43,8 +44,28 @@ AlertEngine::Track *AlertEngine::track(uint8_t id, bool create) {
   return nullptr;
 }
 
+void AlertEngine::updateFridgeFood(const State &s, uint32_t nowMs) {
+  const Temp &f = s.temp[TEMP_FRIDGE];
+  if (!f.online) {  // start again from the next reading
+    foodValid_ = false;
+    return;
+  }
+  if (!foodValid_) {
+    foodC_ = f.c;
+    foodValid_ = true;
+  } else {
+    // The raw reading is held between samples, so integrating it over the
+    // time since the last call is a proper time-based average whatever the
+    // evaluate() rate. dt/(tau+dt) is the cheap, always-stable form.
+    float dt = (nowMs - foodMs_) / 1000.0f;
+    if (dt > 0) foodC_ += (f.c - foodC_) * (dt / (FRIDGE_FOOD_TAU_S + dt));
+  }
+  foodMs_ = nowMs;
+}
+
 void AlertEngine::evaluate(State &s, const RuleSet &rules, uint32_t nowMs, uint32_t unixNow,
                            Callback cb, void *ctx) {
+  updateFridgeFood(s, nowMs);
   // Drop tracks whose rule was deleted.
   for (auto &t : tracks_) {
     if (!t.used) continue;
@@ -67,7 +88,7 @@ void AlertEngine::evaluate(State &s, const RuleSet &rules, uint32_t nowMs, uint3
     if (!t) continue;
 
     float v;
-    bool have = metricValue(s, r.metric, v);
+    bool have = r.metric == M_TEMP_FRIDGE ? fridgeFood(v) : metricValue(s, r.metric, v);
 
     if (!r.enabled) {
       if (t->active && cb) {

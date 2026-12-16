@@ -29,6 +29,17 @@ class AlertEngine {
   bool anyUnackedAlarm() const;
   bool isActive(uint8_t ruleId) const;
 
+  // Fridge rules compare against a smoothed "food" temperature, not the raw
+  // air reading: the sensor sits high in the fridge, so opening the door
+  // (packing shopping) spikes the air temperature for a while even though
+  // the food barely warms. Exponential average with this time constant.
+  static constexpr float FRIDGE_FOOD_TAU_S = 3600.0f;
+  // Smoothed fridge food temperature; false while the fridge is offline.
+  bool fridgeFood(float &out) const {
+    out = foodC_;
+    return foodValid_;
+  }
+
  private:
   struct Track {
     uint8_t id = 0;
@@ -46,6 +57,10 @@ class AlertEngine {
     char msg[64] = {0};
   };
   Track tracks_[MAX_RULES];
+  float foodC_ = 0;
+  bool foodValid_ = false;
+  uint32_t foodMs_ = 0;
+  void updateFridgeFood(const State &s, uint32_t nowMs);
   Track *track(uint8_t id, bool create);
 };
 

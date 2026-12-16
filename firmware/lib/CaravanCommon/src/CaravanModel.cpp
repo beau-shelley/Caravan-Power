@@ -16,7 +16,7 @@ static const MetricInfo kMetrics[M_COUNT] = {
     {"solar2_a", "Solar 2", "A", 1.0f},
     {"temp_in", "Inside temp", "\xC2\xB0" "C", 0.5f},
     {"temp_out", "Outside temp", "\xC2\xB0" "C", 0.5f},
-    {"temp_fridge", "Fridge temp", "\xC2\xB0" "C", 0.5f},
+    {"temp_fridge", "Fridge food temp", "\xC2\xB0" "C", 0.5f},
     {"tank1", "Tank 1", "%", 5.0f},
     {"tank2", "Tank 2", "%", 5.0f},
     {"tank3", "Tank 3", "%", 5.0f},
