@@ -1202,7 +1202,17 @@ void loop() {
         roof.batV = v;
         roof.batA = a;
         roof.pvW = a * v;
-        roof.cs = a > 0.3f ? 3 : 0;  // shown as "Bulk" while charging, "Off" at night
+        // The BMPRO sends no charge stage, only amps. All the chargers sit on
+        // the same battery, so while the roof is charging borrow the stage
+        // from the Victrons (furthest along of Bulk / Absorption / Float, as
+        // that's where the battery voltage is); no Victron charging -> "Bulk".
+        // Under 0.3 A -> "Off".
+        uint8_t stage = 0;
+        for (int i = 1; i < cv::NUM_SOLAR; i++) {
+          const cv::Solar &x = gState.solar[i];
+          if (x.online && !x.viaBmpro && x.cs >= 3 && x.cs <= 5 && x.cs > stage) stage = x.cs;
+        }
+        roof.cs = a > 0.3f ? (stage ? stage : 3) : 0;
       } else if (roof.viaBmpro && a < 0) {
         roof = cv::Solar();
       }
