@@ -90,6 +90,9 @@ constexpr uint32_t TEXT = 0xFFFFFF, MUTED = 0xD3D6D9, DIM = 0x8E949A;
 constexpr uint32_t SOLAR = 0xFFD93B, CHARGE = 0x9BE03A, LOAD = 0xFF8A8A, WATER = 0x5CCBFF;
 constexpr uint32_t CLIMATE = 0xC4B0FF, ACCENT = 0x9BE03A, WARN = 0xFFB020, ALARM = 0xFF6B6B;
 constexpr uint32_t OK = 0x9BE03A, TILE = 0x1E2125, GAS = 0xFFA35C, MAINS = 0x8CC0FF;
+// Solar charge stages, one colour each (same on app and web): Bulk yellow,
+// Absorption lilac, Float green.
+constexpr uint32_t STAGE_BULK = 0xFFD93B, STAGE_ABS = 0xC4B0FF, STAGE_FLOAT = 0x9BE03A;
 constexpr lv_opa_t CARD_OPA = LV_OPA_COVER;
 constexpr uint32_t SECURE = 0x9BE03A;  // secure mode armed (green, same as the phone page)
 constexpr uint32_t CRIT = 0xF07CFF;  // critical alerts (same colour as the phone page)

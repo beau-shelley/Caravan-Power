@@ -232,7 +232,8 @@ int main() {
   ui::showPage(ui::PAGE_POWER);
   shot("14-power-mains");
   // Both portable arrays charging as well: four rows on Home
-  s.solar[2] = {true, -1, 640, 13.30f, 47.1f, 3, 0, 2.95f, 685, 12.3f};
+  // Portable 2 in Float so all three stage colours show (Bulk, Absorption, Float).
+  s.solar[2] = {true, -1, 640, 13.30f, 47.1f, 5, 0, 2.95f, 685, 12.3f};
   app::stateDirty = true;
   ui::showPage(ui::PAGE_HOME);
   shot("15-home-3solar-mains");

@@ -577,7 +577,7 @@ function render() {
         <span class="muted small">${Math.round((b.aca || 0) * (b.v || 13.6))} W · estimated</span></div>
     </div>` : "") + S.sol.map((m, i) => !(m.on && (m.w > 5 || m.ba > 0.3)) ? "" : `
     <div class="row mppt between" style="padding:6px 0">
-      <div style="width:110px"><b>${esc(META.sol[i])}</b><br><span class="chip" style="color:${m.err ? "var(--alarm)" : "var(--solar)"}">${m.on ? (m.err ? "Error " + m.err : CS[m.cs] || "Unknown") : "Offline"}</span></div>
+      <div style="width:110px"><b>${esc(META.sol[i])}</b><br><span class="chip" style="color:${m.err ? "var(--alarm)" : ({3:"#FFD93B",4:"#C4B0FF",5:"#9BE03A"})[m.cs] || "var(--solar)"}">${m.on ? (m.err ? "Error " + m.err : CS[m.cs] || "Unknown") : "Offline"}</span></div>
       <div class="bar"><i style="width:${m.on ? Math.min(100, m.ba / 0.6) : 0}%"></i></div>
       <div style="width:150px; text-align:right"><b style="color:var(--solar)">${m.on ? m.ba.toFixed(1) + " A" : "--"}</b><br>
         <span class="muted small">${m.on ? `${m.pv >= 0 ? m.pv.toFixed(1) + " V PV" : m.bv.toFixed(2) + " V"} · ${Math.round(m.w)} W · ${m.yt.toFixed(2)} kWh today` : ""}</span></div>

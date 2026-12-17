@@ -169,8 +169,9 @@ private val Solar.charging get() = on && (a >= 0.3 || w >= 5)
 /** Colour of a charge state, as on the touchscreen: bulk yellow, absorption lime, float green. */
 private fun stateColor(p: Solar) = when {
     p.err != 0 || p.cs == 2 -> Accent.alarm
+    // One colour per stage, as on the touchscreen and web: Bulk yellow, Absorption lilac, Float green.
     p.cs == 3 -> Accent.solar
-    p.cs == 4 -> Accent.lime
+    p.cs == 4 -> Color(0xFFC4B0FF)
     p.cs == 5 -> Accent.battery
     else -> Accent.muted
 }
