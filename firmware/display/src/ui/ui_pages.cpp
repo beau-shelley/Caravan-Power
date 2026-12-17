@@ -170,7 +170,7 @@ void updatePower() {
       setText(spErr[i], "");
       continue;
     }
-    uint32_t cc = m.cs == 3 ? col::SOLAR : m.cs == 4 ? col::ACCENT : m.cs == 5 ? col::CHARGE : col::MUTED;
+    uint32_t cc = m.cs == 3 ? col::STAGE_BULK : m.cs == 4 ? col::STAGE_ABS : m.cs == 5 ? col::STAGE_FLOAT : col::MUTED;
     setChip(spChip[i], cv::chargeStateName(m.cs), m.err ? col::ALARM : cc);
     setText(spW[i], "%.1f A", m.batA);
     // Bluetooth Instant Readout has no PV voltage: show battery voltage instead.

@@ -353,9 +353,9 @@ void updateHome() {
     const cv::Solar &m = s.solar[i];
     if (m.online) {
       uint32_t cc = m.err ? col::ALARM
-                    : m.cs == 3 ? col::SOLAR
-                    : m.cs == 4 ? col::ACCENT
-                    : m.cs == 5 ? col::CHARGE : col::MUTED;
+                    : m.cs == 3 ? col::STAGE_BULK
+                    : m.cs == 4 ? col::STAGE_ABS
+                    : m.cs == 5 ? col::STAGE_FLOAT : col::MUTED;
       setChip(mpChip[i], m.err ? "Error" : cv::chargeStateName(m.cs), cc);
       lv_bar_set_value(mpBar[i], (int)(m.batA + 0.5f), LV_ANIM_ON);
       setText(mpW[i], "%.1f A", m.batA);
