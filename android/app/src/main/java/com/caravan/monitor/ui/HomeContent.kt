@@ -4,7 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Thermostat
-import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -143,7 +143,7 @@ fun HomeContent(
         SecureCard(s.sec, onSecure, onArm)
         BatteryCard(s, outlook, Modifier.grow())
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).grow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SolarCard(s, meta, Modifier.weight(1f).fillMaxHeight())
+            PowerCard(s, meta, Modifier.weight(1f).fillMaxHeight())
             TanksCard(s, meta, Modifier.weight(1f).fillMaxHeight())
         }
         TempsCard(s, meta, Modifier.grow())
@@ -274,29 +274,46 @@ private fun BatteryCard(s: HubState, outlook: Outlook, modifier: Modifier = Modi
         }) else null,
     ) {
         if (!b.on) { Text("Offline", color = Accent.muted); return@SectionCard }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            RingGauge(b.soc / 100.0, soc, Modifier.size(90.dp), stroke = 9.dp, spark = charging) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    GradText("${Math.round(b.soc)}%", soc, 24.sp)
-                    Text("${fmt2(b.v)} V", style = MaterialTheme.typography.labelSmall, color = Accent.muted)
+        val chargingText = "${fmt1(b.chargeA)} A"
+        val loadText = "${fmt1(b.loadA)} A"
+        // Charging and Load sit to the right of the ring (not in a row under it) so the whole
+        // Home fits on one screen. Wide enough: a third column beside the net figure; narrow
+        // phones: under the net figure. Charging = total coming in (solar, BMPRO input, mains).
+        // (Width read after layout, not BoxWithConstraints: Home measures intrinsics.)
+        val density = LocalDensity.current
+        var wide by remember { mutableStateOf(true) }
+        run {
+            Row(Modifier.fillMaxWidth().onSizeChanged { wide = with(density) { it.width.toDp() } >= 330.dp },
+                verticalAlignment = Alignment.CenterVertically) {
+                RingGauge(b.soc / 100.0, soc, Modifier.size(90.dp), stroke = 9.dp, spark = charging) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        GradText("${Math.round(b.soc)}%", soc, 24.sp)
+                        Text("${fmt2(b.v)} V", style = MaterialTheme.typography.labelSmall, color = Accent.muted)
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    // Net = everything coming in minus everything going out, as measured at the battery.
+                    Text(if (b.a < 0) "Net from battery" else "Net into battery", style = MaterialTheme.typography.labelMedium, color = Accent.muted, maxLines = 1)
+                    GradValue(signed(b.a), "A", if (charging || using) netColor(b.a) else Surfaces.text, 28.sp)
+                    Text(outlook.battery ?: ttgText(b.a, b.ttgMin), style = MaterialTheme.typography.bodySmall, color = Accent.muted,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (!wide) {
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            StatChip("Charging", chargingText, Modifier.weight(1f), stacked = true)
+                            StatChip("Load", loadText, Modifier.weight(1f), stacked = true)
+                        }
+                    }
+                }
+                if (wide) {
+                    Spacer(Modifier.width(8.dp))
+                    Column(Modifier.width(90.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        StatChip("Charging", chargingText, Modifier.fillMaxWidth(), stacked = true)
+                        StatChip("Load", loadText, Modifier.fillMaxWidth(), stacked = true)
+                    }
                 }
             }
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                // Net = everything coming in minus everything going out, as measured at the battery.
-                Text(if (!netOk) "Net" else if (b.a < 0) "Net from battery" else "Net into battery", style = MaterialTheme.typography.labelMedium, color = Accent.muted)
-                GradValue(if (netOk) signed(b.a) else "--", "A", if (charging || using) netColor(b.a) else Surfaces.text, 30.sp)
-                Spacer(Modifier.height(4.dp))
-                Text(outlook.battery ?: ttgText(b.a, b.ttgMin), style = MaterialTheme.typography.bodyMedium, color = Accent.muted)
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        ChipRow {
-            // Mains is only shown while the hub detects bulk mains charging (worked out, not measured).
-            if (b.acOn) StatChip("Mains", "${b.acA.toInt()} A", Modifier.weight(1f), Accent.mains, stacked = true)
-            // Total charge coming in (all solar, BMPRO and mains), as on the display.
-            StatChip("Charging", "${fmt1(b.chargeA)} A", Modifier.weight(1f), stacked = b.acOn)
-            StatChip("Load", if (netOk) "${fmt1(b.loadA)} A" else "-- A", Modifier.weight(1f), stacked = b.acOn)
         }
     }
 }
@@ -306,7 +323,7 @@ private fun BatteryCard(s: HubState, outlook: Outlook, modifier: Modifier = Modi
 private fun StatChip(label: String, value: String, modifier: Modifier, color: Color = Surfaces.text, stacked: Boolean = false) {
     // Three across (mains charging) doesn't leave room side by side: label over value.
     if (stacked) {
-        Column(modifier.chip(radius = 12.dp).padding(horizontal = 10.dp, vertical = 5.dp)) {
+        Column(modifier.chip(radius = 12.dp).padding(horizontal = 10.dp, vertical = 3.dp)) {
             Text(label, style = MaterialTheme.typography.labelSmall, color = Accent.muted, maxLines = 1)
             Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = color, maxLines = 1)
         }
@@ -318,30 +335,50 @@ private fun StatChip(label: String, value: String, modifier: Modifier, color: Co
     }
 }
 
+/** Everything charging the battery: each solar array plus the mains chargers while they run.
+ *  The headline is the hub's total charge in (same figure as the Battery card's Charging). */
 @Composable
-private fun SolarCard(s: HubState, meta: Meta, modifier: Modifier) {
-    // Solar in amps (charge current into the battery), as on the touchscreen.
-    val total = s.sol.filter { it.on }.sumOf { it.a }
-    val watts = s.sol.filter { it.on }.sumOf { it.w }
+private fun PowerCard(s: HubState, meta: Meta, modifier: Modifier) {
+    val b = s.bat
+    val live = s.sol.filter { it.on }
+    val solarA = live.sumOf { it.a }
+    val watts = live.sumOf { it.w }
+    val mainsA = if (b.acOn) b.acA else 0.0
+    // The hub's total (solar + BMPRO input + mains); older hubs without it fall back to the sum shown.
+    val total = if (b.chargeA > 0) b.chargeA else solarA + mainsA
     val making = total >= 0.3
-    SectionCard("Solar", Accent.solar, modifier, icon = Icons.Filled.WbSunny, compact = true,
-        // The sun's glow breathes while the panels are making power.
+    SectionCard("Power", Accent.solar, modifier, icon = Icons.Filled.Bolt, compact = true,
+        // The glow breathes while something is charging.
         inner = Modifier.cornerGlow(Accent.solar, if (making) 0.22f else 0.06f, radius = 90.dp, pulse = if (making) pulse(3200) else null)) {
-        GradValue(fmt1(total), "A", if (making) Accent.solar else Accent.muted, 28.sp)
-        Hint("${watts.toInt()} W · ${fmt1(s.sol.filter { it.on }.sumOf { it.yieldKwh })} kWh today")
+        // Total beside the solar watts and today's yield, to keep the card short.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            GradValue(fmt1(total), "A", if (making) Accent.solar else Accent.muted, 28.sp)
+            Spacer(Modifier.width(8.dp))
+            Column {
+                Text("${watts.toInt()} W solar", style = MaterialTheme.typography.labelSmall, color = Accent.muted, maxLines = 1)
+                Text("${fmt1(live.sumOf { it.yieldKwh })} kWh", style = MaterialTheme.typography.labelSmall, color = Accent.muted, maxLines = 1)
+            }
+        }
         // Only sources making power get a row (a panel at 0 A is hidden, like the touchscreen).
         s.sol.forEachIndexed { i, p ->
             if (!p.on || (p.a < 0.3 && p.w < 5)) return@forEachIndexed
-            Column(Modifier.padding(top = 5.dp)) {
-                Row(Modifier.fillMaxWidth()) {
-                    Text(meta.solarNames.getOrElse(i) { "Solar ${i + 1}" }, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = Accent.muted)
-                    Text("${fmt1(p.a)} A", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                }
-                Spacer(Modifier.height(3.dp))
-                // Each source's share of the solar coming in.
-                GradBar(if (total > 0) p.a / total else 0.0, Accent.solar, height = 5.dp)
-            }
+            SourceRow(meta.solarNames.getOrElse(i) { "Solar ${i + 1}" }, p.a, total, Accent.solar)
         }
+        // Mains chargers: no sensor, the hub works them out while they're in bulk.
+        if (b.acOn && mainsA >= 0.3) SourceRow("Mains", mainsA, total, Accent.mains)
+    }
+}
+
+@Composable
+private fun SourceRow(name: String, a: Double, total: Double, color: Color) {
+    Column(Modifier.padding(top = 3.dp)) {
+        Row(Modifier.fillMaxWidth()) {
+            Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = Accent.muted, maxLines = 1)
+            Text("${fmt1(a)} A", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(3.dp))
+        // Each source's share of the charge coming in.
+        GradBar(if (total > 0) (a / total).coerceIn(0.0, 1.0) else 0.0, color, height = 5.dp)
     }
 }
 

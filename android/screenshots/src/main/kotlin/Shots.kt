@@ -103,7 +103,7 @@ val CHARGING = HubState(
     ts = 1731700000,
     // Roof 3 x 230 W (690 W) and portable 880 W, both near 78 % of rated at midday.
     bat = Battery(on = true, v = 13.84, a = 192.6, soc = 64.0, ttgMin = 34, solarA = 86.2, chargerA = 0.4, loadA = 12.6,
-        acA = 119.0, acOn = true),
+        acA = 119.0, acOn = true, chargeA = 205.6),
     sol = listOf(Solar(true, 531.0, 1.92, 538.0, 0, 38.4), Solar(true, 674.0, 2.41, 686.0, 0, 48.7)),
     tmp = listOf(Temp(true, 22.6, 17.2, 24.1, 80), Temp(true, 28.4, 14.9, 29.6, 75), Temp(true, 3.4, 2.8, 4.6, 90)),
     tank = listOf(Tank(true, 80.0), Tank(true, 45.0), Tank(true, 30.0)),
@@ -114,6 +114,16 @@ val CHARGING = HubState(
     gas = Gas(true, 63.0),
     ibc = Ibc(64.0, 640, 610),  // at the block: the IBC sensor is in range
 )
+
+/** Sunny morning at the block, no mains: three solar arrays charging and the IBC in range
+ *  (matches Beau's phone, 2026-12-17). */
+val SUNNY = CHARGING.copy(
+    bat = Battery(on = true, v = 13.60, a = 47.8, soc = 97.0, ttgMin = 41, solarA = 56.7, chargerA = 9.3, loadA = 8.9,
+        chargeA = 56.7, src = 3),
+    sol = listOf(Solar(true, 126.0, 0.31, 140.0, 0, 9.3), Solar(true, 324.0, 0.66, 330.0, 0, 23.7), Solar(true, 327.0, 0.63, 331.0, 0, 23.7)),
+    tank = listOf(Tank(true, 75.0), Tank(true, 75.0), Tank(true, 0.0)),
+)
+val META3 = META.copy(solarNames = listOf("Roof", "Portable 1", "Portable 2"))
 
 /** Evening off-grid: battery running down, fridge warm alarm and a warning. */
 val ALERTING = HubState(
@@ -236,6 +246,9 @@ fun main() {
         AppScaffold(0, {}, 0) {
             HomeContent(CHARGING, META, RULES, CONNECTED, nop, { _, _ -> }, nop, nop)
         }
+    }
+    shot("25-home-sun-ibc", 810, 412) {
+        AppScaffold(0, {}, 0) { HomeContent(SUNNY, META3, RULES, CONNECTED, nop, { _, _ -> }, nop, nop) }
     }
     // Same Home on a small phone and a big one: the layout scales and fills the screen.
     shot("14-home-small-phone", 640, 360) {
