@@ -7,7 +7,7 @@
 // Advert manufacturer data (company id 0xFFFF = "no company", for testing and
 // private use), little endian:
 //   FF FF  'I' 'B' 'C'  ver(1)  seq  dist_mm(u16)  flags  every_s
-//   flags bit0 = no echo (sensor fault, or the water is in the blind zone)
+//   flags bit0 = no echo (sensor fault, or nothing in range)
 // Portable (no Arduino deps): used by the sensor, the hub and the host tests.
 #pragma once
 #include <cstddef>
@@ -35,13 +35,14 @@ bool ibcDecode(const uint8_t *mfg, size_t len, IbcAdvert &out);
 
 // Tank calibration, set on the phone (Admin > IBC tank).
 // emptyMm: sensor to the bottom (distance read when the tank is empty).
-// fullMm:  sensor to the water when full (at least the ~250 mm blind zone).
+// fullMm:  sensor to the water when full. Beau's AJ-SR04M reads right up to
+//          its face on the bench (2026-12-18), so no 25 cm blind zone; 5 cm minimum.
 struct IbcCal {
   uint16_t emptyMm = 1250;
-  uint16_t fullMm = 250;
+  uint16_t fullMm = 100;
   uint16_t litres = 1000;
 };
-constexpr uint16_t IBC_MIN_MM = 200, IBC_MAX_MM = 4500;
+constexpr uint16_t IBC_MIN_MM = 50, IBC_MAX_MM = 4500;
 bool ibcCalValid(const IbcCal &c);
 // 0..100 %, clamped. IBCs are straight-sided, so level is linear in volume.
 float ibcPercent(const IbcCal &c, uint16_t distMm);

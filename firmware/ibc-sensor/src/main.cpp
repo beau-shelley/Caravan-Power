@@ -29,7 +29,7 @@ namespace {
 constexpr uint8_t READ_EVERY_S = 10;
 constexpr int PINGS = 7;
 constexpr uint32_t ECHO_TIMEOUT_US = 40000;  // ~6.8 m round trip; the sensor gives up near 6 m
-constexpr uint16_t BLIND_MM = 200;           // closer than this is the sensor's own ring-down
+constexpr uint16_t BLIND_MM = 30;            // closer than this is noise (Beau's bench test 2026-12-18: it reads right up to the face)
 constexpr uint32_t DAILY_RESTART_MS = 24UL * 3600 * 1000;
 
 NimBLEAdvertising *gAdv = nullptr;

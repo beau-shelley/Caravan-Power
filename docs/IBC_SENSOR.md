@@ -11,7 +11,7 @@ the app, web page show an **IBC** gauge in the Water card.
   from the block the gauge simply disappears. No offline alert.
 - **No pairing.** Broadcast only (non-connectable), manufacturer data company
   id 0xFFFF with an `IBC` tag; format in `firmware/lib/CaravanCommon/src/IbcLevel.h`.
-- **Never stale.** No echo (probe fault, or water inside the blind zone) shows
+- **Never stale.** No echo (probe fault, or nothing in range) shows
   "no reading" instead of a number.
 
 ## Wiring
@@ -69,9 +69,10 @@ The on-board LED blinks briefly per reading, long blink = no echo.
 ## Mounting and calibration
 
 The probe points straight down at the water from the top of the IBC, away
-from the walls and the filler neck. It can't see closer than about 25 cm, so
-mount it at least 25 cm above the highest water level (a short riser on the
-lid), or accept that the top part reads "Full".
+from the walls and the filler neck. The datasheet claims a ~20-25 cm blind
+zone, but Beau's sensor reads right up to its face on the bench (2026-12-18),
+so it can sit on the lid with no riser. Readings closer than 3 cm are treated
+as noise, and Full can be set as close as 5 cm.
 
 On the phone: Admin > IBC tank. Empty = sensor face to the bottom, Full =
 sensor face to the water when full (cm), Size = litres (1000 for a standard

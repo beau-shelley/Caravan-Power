@@ -1199,13 +1199,15 @@ static void testIbc() {
   CHECK(!cv::ibcDecode(m, 5, b));
   CHECK(!cv::ibcDecode(nullptr, 0, b));
 
-  cv::IbcCal c;  // 1250 empty, 250 full
+  cv::IbcCal c;
+  c.emptyMm = 1250;
+  c.fullMm = 250;
   CHECK(cv::ibcCalValid(c));
   NEAR(cv::ibcPercent(c, 750), 50, 0.01);
-  NEAR(cv::ibcPercent(c, 100), 100, 0.01);   // in the blind zone: full, not over
+  NEAR(cv::ibcPercent(c, 100), 100, 0.01);   // above the full mark: full, not over
   NEAR(cv::ibcPercent(c, 1400), 0, 0.01);    // below the bottom reading
   cv::IbcCal bad = c;
-  bad.fullMm = 100;
+  bad.fullMm = 30;
   CHECK(!cv::ibcCalValid(bad));
   bad = c;
   bad.emptyMm = 300;
@@ -1240,10 +1242,11 @@ static void testIbc() {
   cv::metaToJson(mt, d.to<JsonObject>());
   cv::Meta m2;
   cv::metaFromJson(m2, d.as<JsonObjectConst>());
-  CHECK(m2.ibc.emptyMm == 1100 && m2.ibc.fullMm == 250 && m2.ibc.litres == 1000);
-  d["ibc"]["f"] = 50;
+  CHECK(m2.ibc.emptyMm == 1100 && m2.ibc.fullMm == 100 && m2.ibc.litres == 1000);
+  d["ibc"]["f"] = 20;
   cv::metaFromJson(m2, d.as<JsonObjectConst>());
-  CHECK(m2.ibc.fullMm == 250);
+  CHECK(m2.ibc.fullMm == 100);
+  CHECK(cv::ibcCalValid(cv::IbcCal()));  // defaults
 }
 
 int main() {

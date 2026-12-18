@@ -508,7 +508,7 @@ void hub::handleCommand(JsonObjectConst cmd, Source src, JsonDocument &reply) {
     cal.fullMm = cmd["f"] | cal.fullMm;
     cal.litres = cmd["l"] | cal.litres;
     if (!cv::ibcCalValid(cal))
-      return replyErr(reply, "Full must be at least 20 cm, empty at least 10 cm further, size 50-20000 L");
+      return replyErr(reply, "Full must be at least 5 cm, empty at least 10 cm further, size 50-20000 L");
     gConfig.meta.ibc = cal;
     configChanged();
     cv::metaToJson(gConfig.meta, reply.to<JsonObject>());
