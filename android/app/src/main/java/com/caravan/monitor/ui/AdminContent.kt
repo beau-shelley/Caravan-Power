@@ -358,7 +358,7 @@ fun AdminContent(
             val live = state?.ibc
             Hint("Ultrasonic sensor on the IBC at the block. It only shows on Home while the van is in range. " +
                 "Measure from the sensor face down: to the bottom for Empty, to the water when full for Full " +
-                "(at least 25 cm: the sensor can't see closer).")
+                "(5 cm or more).")
             Spacer(Modifier.height(6.dp))
             Text(when {
                 live == null -> "Sensor not heard right now (out of range or off)"
@@ -370,7 +370,7 @@ fun AdminContent(
             var f by remember(meta.ibcFullMm) { mutableStateOf((meta.ibcFullMm / 10).toString()) }
             var l by remember(meta.ibcLitres) { mutableStateOf(meta.ibcLitres.toString()) }
             val en = e.toIntOrNull(); val fn = f.toIntOrNull(); val ln = l.toIntOrNull()
-            val ok = en != null && fn != null && ln != null && fn >= 20 && en <= 450 && en >= fn + 10 && ln in 50..20000
+            val ok = en != null && fn != null && ln != null && fn >= 5 && en <= 450 && en >= fn + 10 && ln in 50..20000
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(e, { v -> e = v.filter { it.isDigit() }.take(3) }, label = { Text("Empty") },
                     suffix = { Text("cm") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -386,7 +386,7 @@ fun AdminContent(
                 OutlinedButton(onClick = { e = (live.distMm / 10).toString() }) { Text("Empty now") }
                 OutlinedButton(onClick = { f = (live.distMm / 10).toString() }) { Text("Full now") }
             }
-            Hint(if (ok) "Save to use these on the hub" else "Full 20 cm or more, Empty at least 10 cm further, size 50-20000 L")
+            Hint(if (ok) "Save to use these on the hub" else "Full 5 cm or more, Empty at least 10 cm further, size 50-20000 L")
             Button(onClick = { cmd("ibc_set", "e" to en!! * 10, "f" to fn!! * 10, "l" to ln!!) },
                 enabled = connected && ok && (en!! * 10 != meta.ibcEmptyMm || fn!! * 10 != meta.ibcFullMm || ln != meta.ibcLitres)) {
                 Text("Save IBC")
