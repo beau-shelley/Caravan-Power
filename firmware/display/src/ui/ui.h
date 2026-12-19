@@ -63,6 +63,10 @@ void begin();   // build everything
 void loop();    // refresh widgets from app:: model (call often; cheap if nothing changed)
 void showPage(int p);
 int sleepSeconds();
+// Manual dim (moon button left of the page title): screen held at the night
+// idle brightness until pressed again or sunrise.
+bool manualDim();
+void setManualDim(bool on);
 
 // ---------------------------------------------------------------- palette
 // Extra icons (Font Awesome Free 6, SIL OFL 1.1) in ui_icons_20/24/28.c, made

@@ -6,6 +6,8 @@
 #include "../cloud.h"
 #include "ui.h"
 
+LV_FONT_DECLARE(wx_icons_24);  // moon icon for the dim button
+
 namespace ui {
 
 // ================================================================ helpers
@@ -248,6 +250,9 @@ static lv_obj_t *gMoreAlerts;
 static lv_obj_t *gTitle, *gClock, *gIcoLink, *gIcoWifi, *gIcoCloud, *gBell, *gBellCount;
 static lv_obj_t *gBanner, *gBannerText, *gBannerBtn;
 static lv_obj_t *gSecBtn, *gSecIcon, *gSecText;  // secure mode button, top of the nav rail
+static lv_obj_t *gDimBtn, *gDimIcon;  // manual dim button, left of the page title
+static bool gManualDim = false;
+#define ICON_MOON "\xEF\x80\xAE"  // U+F02E Weather Icons night-clear (in wx_icons_24)
 static int gPage = -1;
 
 static const char *kPageNames[PAGE_COUNT] = {"Home", "Power", "Water", "Climate", "More", "Level", "Alerts", "Settings"};
@@ -279,6 +284,17 @@ void showPage(int p) {
   else lv_label_set_text(gTitle, kPageNames[p]);
   app::stateDirty = true;  // refresh the newly visible page right away
 }
+
+// Manual dim: the moon button turns the screen down to the night idle level
+// until it's pressed again or the sun comes up (main.cpp sleepLogic).
+bool manualDim() { return gManualDim; }
+void setManualDim(bool on) {
+  gManualDim = on;
+  if (!gDimBtn) return;
+  lv_obj_set_style_bg_opa(gDimBtn, on ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+  lv_obj_set_style_text_color(gDimIcon, c(on ? col::RAIL : col::MUTED), 0);
+}
+static void dimCb(lv_event_t *) { setManualDim(!gManualDim); }
 
 static void ackCb(lv_event_t *) { app::cmd("ack"); }
 static void titleCb(lv_event_t *) {
@@ -455,8 +471,22 @@ static void buildShell() {
   lv_obj_set_style_border_side(bar, LV_BORDER_SIDE_BOTTOM, 0);
   lv_obj_set_style_border_color(bar, lv_color_mix(c(col::ACCENT), c(col::RAIL), 150), 0);
   lv_obj_set_style_border_width(bar, 2, 0);
+  constexpr int dimSz = BAR_H - 12;
+  gDimBtn = lv_obj_create(bar);
+  lv_obj_remove_style_all(gDimBtn);
+  lv_obj_set_size(gDimBtn, dimSz, dimSz);
+  lv_obj_align(gDimBtn, LV_ALIGN_LEFT_MID, 8, 0);
+  lv_obj_set_style_radius(gDimBtn, dimSz / 2, 0);
+  lv_obj_set_style_bg_color(gDimBtn, c(col::ACCENT), 0);
+  lv_obj_set_style_bg_opa(gDimBtn, LV_OPA_TRANSP, 0);
+  lv_obj_add_flag(gDimBtn, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_clear_flag(gDimBtn, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_ext_click_area(gDimBtn, 6);
+  lv_obj_add_event_cb(gDimBtn, dimCb, LV_EVENT_CLICKED, nullptr);
+  gDimIcon = lbl(gDimBtn, &wx_icons_24, col::MUTED, ICON_MOON);
+  lv_obj_center(gDimIcon);
   gTitle = lbl(bar, LARGE ? &lv_font_montserrat_24 : &lv_font_montserrat_20, col::TEXT, "Home");
-  lv_obj_align(gTitle, LV_ALIGN_LEFT_MID, 16, 2);
+  lv_obj_align(gTitle, LV_ALIGN_LEFT_MID, 8 + dimSz + 10, 2);
   lv_obj_add_flag(gTitle, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_set_ext_click_area(gTitle, 10);
   lv_obj_add_event_cb(gTitle, titleCb, LV_EVENT_CLICKED, nullptr);

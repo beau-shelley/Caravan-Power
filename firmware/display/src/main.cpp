@@ -49,14 +49,21 @@ static void sleepLogic() {
   uint8_t unacked = 0;
   for (int i = 0; i < app::state.alertCount; i++)
     if (!app::state.alerts[i].acked && app::state.alerts[i].sev >= cv::SEV_WARN) unacked++;
-  if (unacked > lastUnacked && !board::backlightOn()) board::backlight(true);
+  bool newAlert = unacked > lastUnacked;
+  if (newAlert && !board::backlightOn()) board::backlight(true);
   lastUnacked = unacked;
 
   // Day/night comes from the hub (sunset at the van). Kept through a hub
   // link drop (the state is cleared then), so the screen doesn't flare up at night.
   static bool night = false;
+  bool wasNight = night;
   if (app::state.ts) night = app::state.night;
-  if (night) {
+  // Manual dim (moon button) ends at sunrise, or when a new warning/alarm comes in.
+  if (ui::manualDim() && ((wasNight && !night) || newAlert)) ui::setManualDim(false);
+  if (ui::manualDim()) {
+    board::setBrightness(app::meta.nightIdlePct, app::meta.nightIdlePct);
+    if (!night && !board::backlightOn()) board::backlight(true);
+  } else if (night) {
     board::setBrightness(app::meta.nightUsePct, app::meta.nightIdlePct);
   } else {
     // Day: full brightness and no idle dimming, as if always in use.
