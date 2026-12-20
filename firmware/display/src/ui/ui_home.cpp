@@ -8,7 +8,7 @@
 
 namespace ui {
 
-static lv_obj_t *arcSoc, *lSoc, *lVolt, *lAmps, *lNet, *lTtg, *lSrc;
+static lv_obj_t *arcSoc, *lnMark, *lSoc, *lVolt, *lAmps, *lNet, *lTtg, *lSrc;
 static lv_obj_t *lSolarW, *lSolarA, *lChgA, *lChgSub, *lLoadA, *lLoadW;
 // Source rows: one per solar controller, plus the mains chargers (last slot),
 // which only appear while the hub detects bulk mains charging.
@@ -131,6 +131,26 @@ static void layoutRows(bool ac, unsigned solarMask = (1u << cv::NUM_SOLAR) - 1) 
   }
 }
 
+// Moves the ring's mark line to pct (0-100 along the 270 degree arc).
+static void placeMark(int pct) {
+  static lv_point_t pts[2];
+  static int shown = -1;
+  if (pct == shown) return;
+  shown = pct;
+  if (pct < 0) {
+    lv_obj_add_flag(lnMark, LV_OBJ_FLAG_HIDDEN);
+    return;
+  }
+  const float d = lv_obj_get_width(arcSoc), w = lv_obj_get_style_arc_width(arcSoc, LV_PART_MAIN);
+  const float a = (135 + 270 * pct / 100.0f) * 3.14159265f / 180;  // LVGL: 0 deg = 3 o'clock, clockwise
+  const float r0 = d / 2 - w - 3, r1 = d / 2 - 1;
+  pts[0] = {(lv_coord_t)lroundf(d / 2 + r0 * cosf(a)), (lv_coord_t)lroundf(d / 2 + r0 * sinf(a))};
+  pts[1] = {(lv_coord_t)lroundf(d / 2 + r1 * cosf(a)), (lv_coord_t)lroundf(d / 2 + r1 * sinf(a))};
+  lv_line_set_points(lnMark, pts, 2);
+  lv_obj_set_pos(lnMark, 0, 0);
+  lv_obj_clear_flag(lnMark, LV_OBJ_FLAG_HIDDEN);
+}
+
 void buildHome(lv_obj_t *p) {
   // ---------------- battery
   lv_obj_t *b = card(p, GAP, GAP, BAT_W, TOP_H, "BATTERY", col::CHARGE);
@@ -150,6 +170,13 @@ void buildHome(lv_obj_t *p) {
   lv_obj_set_style_arc_width(arcSoc, arcD / 11, LV_PART_INDICATOR);
   lv_obj_set_style_arc_color(arcSoc, c(col::TILE), LV_PART_MAIN);
   lv_obj_set_style_arc_color(arcSoc, c(col::CHARGE), LV_PART_INDICATOR);
+  // Plain line across the ring at the "safe to drain to tonight" % (hub's solar
+  // learning, state "sf"); hidden when there's no mark or it says stay full.
+  lnMark = lv_line_create(arcSoc);
+  lv_obj_set_style_line_width(lnMark, 4, 0);
+  lv_obj_set_style_line_color(lnMark, c(col::TEXT), 0);
+  lv_obj_set_style_line_rounded(lnMark, true, 0);
+  lv_obj_add_flag(lnMark, LV_OBJ_FLAG_HIDDEN);
   lSoc = lbl(b, LARGE ? &lv_font_montserrat_48 : &lv_font_montserrat_40, col::TEXT, "--%");
   // Fixed-width, centre-aligned labels: align_to() positions an object once,
   // so a label sized to "--%" would stay left-anchored and drift off-centre
@@ -311,6 +338,7 @@ void updateHome() {
     lv_arc_set_value(arcSoc, (int)(s.bat.soc + 0.5f));
     lv_obj_set_style_arc_color(arcSoc, c(socColor(s.bat.soc)), LV_PART_INDICATOR);
     setText(lSoc, "%d%%", (int)(s.bat.soc + 0.5f));
+    placeMark(s.sf.valid && s.sf.markPct < 100 ? s.sf.markPct : -1);
     setText(lVolt, "%.2f V", s.bat.v);
     bool chg = s.bat.a > 0.2f;
     setText(lAmps, "%s%.1f A", chg ? "+" : "", s.bat.a);
@@ -324,6 +352,7 @@ void updateHome() {
                                                              : "shunt");
   } else {
     lv_arc_set_value(arcSoc, 0);
+    placeMark(-1);
     setText(lSoc, "--%%");
     setText(lVolt, "no data");
     setText(lAmps, "-- A");
