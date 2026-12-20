@@ -40,6 +40,23 @@ class ModelTest {
         assertFalse(HubState.parse(JSONObject(stateJson)).bat.acOn)
     }
 
+    @Test fun parsesSolarOutlookAndLog() {
+        assertEquals(null, HubState.parse(JSONObject(stateJson)).sf)
+        val s = HubState.parse(JSONObject("""{"t":"state","sf":{"m":62,"fc":24.5,"e":4200,"l":1100,"r":205,"n":5,"h":800}}"""))
+        val sf = s.sf!!
+        assertEquals(62, sf.markPct)
+        assertEquals(24.5, sf.fcMJ, 0.0)
+        assertFalse(sf.guess)
+        assertFalse(sf.forToday)
+        assertEquals(800, sf.todayWh)
+        val log = SolarDay.parseList(JSONObject("""{"t":"sf_log","d":[[20808,300,6000,1000,60,98,0],[20809,125,1000,900,70,100,1]]}""").optJSONArray("d"))
+        assertEquals(2, log.size)
+        assertEquals(200, log[0].ratio)
+        assertEquals(null, log[1].ratio)  // full early: not learned from
+        assertTrue(log[1].fullEarly)
+        assertEquals("2026-12-21", log[0].date.toString())
+    }
+
     @Test fun emptyStateDoesNotCrash() {
         val s = HubState.parse(JSONObject("{\"t\":\"state\"}"))
         assertFalse(s.bat.on)

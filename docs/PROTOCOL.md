@@ -33,7 +33,8 @@ The display transmits only immediately after a hub frame ends, so the half-duple
 | `alerts[]` | `id`, `sev` (0 info, 1 warn, 2 alarm), `ack`, `since`, `val`, `msg` |
 | `lvl` | `on`, `z` (level set), `f` (front learned), `p` pitch ° (+ front high), `r` roll ° (+ left high), `tr` track mm, `jk` axle-to-jockey mm. Also sent alone as `{"t":"lvl",…}` 4×/s on RS485 |
 | `sec` | Secure mode: `m` 0 off / 1 arming / 2 armed / 3 alarm, `c` cause (1 tilt, 2 turned, 3 shaking, 4 sensor lost), `sn` sensitivity, `ok` level sensor working, `al` seconds until armed, `since` unix time of the last change, live `ti` tilt ° vs `tl` limit, `tu` turned ° vs `ul`, `sh` shaking seconds in the last minute vs `sl`. The alarm itself is the `theft` rule metric (Critical), so it is pushed like any alert |
-| `wx` | `ok`, `up` fetched (unix), `src` (1 GPS, 2 phone, 3 manual), `pl` place, `t` °C, `c` WMO code, `day`, `w`/`g` wind/gust km/h, `d[4]` = `[code, weekday 0=Sun, max, min, rain %, rain mm, gust]` |
+| `wx` | `ok`, `up` fetched (unix), `src` (1 GPS, 2 phone, 3 manual), `pl` place, `t` °C, `c` WMO code, `day`, `w`/`g` wind/gust km/h, `d[4]` = `[code, weekday 0=Sun, max, min, rain %, rain mm, gust, sun MJ/m² (-1 none)]` |
+| `sf` | Solar learning (hub, only once it has a sun forecast): `m` safe-to-drain-to % tonight, `td` 1 = the next sun is today (after midnight), `fc` forecast sun MJ/m², `e` expected harvest Wh (forecast × ratio × 85 %), `l` usual daytime load Wh, `r` learned Wh per MJ/m², `n` good days learned from, `g` 1 = still the rough guess (< 3 days), `h` harvest so far today Wh. See `SolarLearn.h` |
 | `net` | `wifi`, `cloud`, `ip` |
 
 ## Commands (`{"c": …}`)
@@ -47,6 +48,7 @@ The display transmits only immediately after a hub frame ends, so the half-duple
 | `aircon` | `preset` or `off:true` | |
 | `heater` | any of `on` (bool), `mode` (`"temp"`/`"level"`), `temp` (8-36), `level` (1-10) | diesel heater; a set point for the other mode switches mode first. Errors: none set up, not connected, still cooling down (simulated) |
 | `heater_set` | `link` (0 none, 1 Bluetooth, 2 433 MHz), `addr`, `pass` (4-digit app passkey, default 1234) | saved in the hub config as `htr` |
+| `sf_log` | | read-only: the solar learning log, oldest first, up to 30 days: `{"t":"sf_log","d":[[day (days since 1970, local), forecast MJ/m² ×10, harvest Wh, daytime load Wh, % at sunrise, % at dusk (255 = none), flags (1 full early, 2 shore power, 4 part day)]]}` |
 | `heater_seen`, `heater_log` | | read-only: Bluetooth heaters nearby (`{"t":"heater_seen","list":[{addr,name,rssi,age}]}`), and the recent raw frames (`{"t":"heater_log","log":"..."}`) for checking the protocol |
 | `ack` | | acknowledge all alerts (silences buzzer) |
 | `rule_set` | `rule:{id,en,name,m,cmp,thr,hys,dly,sev,ntf,act}` | `id:0` creates a new rule |

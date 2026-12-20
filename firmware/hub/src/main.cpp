@@ -28,6 +28,7 @@
 #include "IbcRx.h"
 #include "LevelSensor.h"
 #include "Secure.h"
+#include "SolarLearn.h"
 #include "WeatherClient.h"
 #include "VictronBleRx.h"
 #include "pins.h"
@@ -53,6 +54,8 @@ static bool gGpsOn = false;
 static uint32_t gGpsFixMs = 0;
 static bool gBleTempsOn = false;
 static bool gIbcOn = false;
+static cv::SolarLearn gSolar;  // forecast vs harvest log + "safe to drain to" mark (~0.5 KB)
+static void solarLoad();
 
 static void configChanged();
 
@@ -284,7 +287,7 @@ static uint32_t gRestartAtMs = 0;
 // like {"c":"pump","i":0,"on":true}. See docs/PROTOCOL.md for the full list.
 static bool isMutating(const char *c) {
   static const char *readOnly[] = {"state", "hello", "rules_get", "sensors", "bmpro_log", "victron_seen", "ble_sensors", "level_status",
-                                   "bmpro_devices", "ac_learn_status", "ping", "heater_seen", "heater_log"};
+                                   "bmpro_devices", "ac_learn_status", "ping", "heater_seen", "heater_log", "sf_log"};
   for (auto r : readOnly)
     if (strcmp(c, r) == 0) return false;
   return true;
@@ -308,6 +311,9 @@ void hub::handleCommand(JsonObjectConst cmd, Source src, JsonDocument &reply) {
     gRestartAtMs = millis() | 1;
   } else if (!strcmp(c, "ping")) {
     reply["t"] = "pong";
+  } else if (!strcmp(c, "sf_log")) {
+    // Solar learning log (newest last), for the app's Power tab.
+    cv::solarLogToJson(gSolar, reply.to<JsonObject>());
   } else if (!strcmp(c, "time")) {
     // Clock from the display board (NTP there), for hubs running without Wi-Fi.
     uint32_t ts = cmd["ts"] | 0u;
@@ -925,6 +931,7 @@ void setup() {
     Serial.println("[cfg] no config, writing defaults");
     gConfig.save();
   }
+  solarLoad();
 
   Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL, 400000);
   gTemps.begin(PIN_ONEWIRE);
@@ -1059,6 +1066,42 @@ static void smartShuntLoop() {
     lastSeq = seq;
     gShunt.follow(gState, vb.v, vb.a, millis(), vb.soc, vb.ttgMin);
   }
+}
+
+// Solar learning: the day log (30 x 12 bytes) and the day in progress live in
+// NVS ("solar"), written at dusk and every 15 min in the day. Not in the
+// fake-data build (made-up days would spoil the log).
+static void solarLoad() {
+  Preferences p;
+  if (!p.begin("solar", true)) return;
+  uint8_t buf[cv::SolarLearn::kLogBytes];
+  size_t n = p.getBytes("log", buf, sizeof(buf));
+  if (n) gSolar.unpackLog(buf, n);
+  cv::SolarToday t;
+  if (p.getBytes("today", &t, sizeof(t)) == sizeof(t)) gSolar.setToday(t);
+  p.end();
+  Serial.printf("[solar] %d days logged\n", gSolar.count());
+}
+
+static void solarLoop() {
+  if (demo::kOn) return;
+  const LocationCfg &loc = gConfig.location;
+  if (loc.src == cv::LOC_NONE) return;  // no location: no sunrise/dusk, no forecast
+  uint8_t save = gSolar.tick(gState, loc.lat, loc.lon, gConfig.bat.capacityAh);
+  gState.sf = gSolar.outlook();
+  if (!save) return;
+  Preferences p;
+  if (!p.begin("solar", false)) return;
+  if (save & cv::SolarLearn::SAVE_LOG) {
+    uint8_t buf[cv::SolarLearn::kLogBytes];
+    p.putBytes("log", buf, gSolar.packLog(buf, sizeof(buf)));
+    const cv::SolarDay &d = gSolar.day(gSolar.count() - 1);
+    Serial.printf("[solar] day logged: forecast %.1f MJ/m2, harvest %u Wh, load %u Wh, %u%% -> %u%%, flags %u\n",
+                  d.fc10 / 10.0f, d.harvWh, d.loadWh, d.soc0, d.soc1, d.flags);
+  }
+  const cv::SolarToday &t = gSolar.today();
+  p.putBytes("today", &t, sizeof(t));
+  p.end();
 }
 
 // "Batteries full" push, once per charge. Full = at the charged voltage
@@ -1231,6 +1274,7 @@ void loop() {
       gState.seq++;
       gAlerts.evaluate(gState, gConfig.rules, now, gState.ts, onAlert, nullptr);
       midnightReset();
+      solarLoop();
     }
     gLink.loop(gState);
   }

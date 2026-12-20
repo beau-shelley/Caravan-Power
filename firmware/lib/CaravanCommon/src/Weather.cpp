@@ -12,7 +12,7 @@ void openMeteoPath(char *buf, size_t n, float lat, float lon) {
            "/v1/forecast?latitude=%.3f&longitude=%.3f"
            "&current=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m,is_day"
            "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,"
-           "precipitation_sum,wind_gusts_10m_max&timezone=auto&forecast_days=%d",
+           "precipitation_sum,wind_gusts_10m_max,shortwave_radiation_sum&timezone=auto&forecast_days=%d",
            lat, lon, WX_DAYS);
 }
 
@@ -45,6 +45,8 @@ bool parseOpenMeteo(const char *json, size_t len, Weather &w) {
     d.rainProb = daily["precipitation_probability_max"][i] | 0;
     d.rainMm = daily["precipitation_sum"][i] | 0.0f;
     d.gustMax = daily["wind_gusts_10m_max"][i] | 0.0f;
+    JsonVariantConst sun = daily["shortwave_radiation_sum"][i];
+    d.sunMJ = sun.is<float>() ? sun.as<float>() : -1.0f;
   }
   w.valid = true;
   return true;
@@ -112,7 +114,7 @@ void weatherToJson(const Weather &w, JsonObject o) {
   o["day"] = w.isDay;
   o["w"] = r1(w.wind);
   o["g"] = r1(w.gust);
-  // Compact: [code, weekday, max, min, rain %, rain mm, gust]
+  // Compact: [code, weekday, max, min, rain %, rain mm, gust, sun MJ/m2 (-1 none)]
   JsonArray days = o["d"].to<JsonArray>();
   for (const DailyWx &d : w.day) {
     JsonArray a = days.add<JsonArray>();
@@ -123,6 +125,7 @@ void weatherToJson(const Weather &w, JsonObject o) {
     a.add(d.rainProb);
     a.add(r1(d.rainMm));
     a.add(r1(d.gustMax));
+    a.add(r1(d.sunMJ));
   }
 }
 
@@ -149,6 +152,7 @@ void weatherFromJson(Weather &w, JsonObjectConst o) {
     d.rainProb = a[4] | 0;
     d.rainMm = a[5] | 0.0f;
     d.gustMax = a[6] | 0.0f;
+    d.sunMJ = a[7] | -1.0f;
   }
 }
 

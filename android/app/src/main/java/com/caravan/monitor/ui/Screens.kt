@@ -115,7 +115,12 @@ fun PowerScreen(onOpenSetup: () -> Unit) {
     // The chart only moves every 10 s: read the history again when a new point is due, not every state.
     val slot = System.currentTimeMillis() / PowerHistory.STEP_MS
     val history = remember(slot, age.live) { hub.history.series(System.currentTimeMillis()) }
-    PowerContent(state, meta, status, onOpenSetup, age = age, outlook = outlook, history = history)
+    var solarLog by remember { mutableStateOf<List<com.caravan.monitor.SolarDay>?>(null) }
+    LaunchedEffect(Unit) {
+        hub.replies.collect { r -> if (r.optString("t") == "sf_log") solarLog = com.caravan.monitor.SolarDay.parseList(r.optJSONArray("d")) }
+    }
+    PowerContent(state, meta, status, onOpenSetup, age = age, outlook = outlook, history = history,
+        solarLog = solarLog, onLoadSolarLog = { solarLog = null; hub.send("sf_log") })
 }
 
 @Composable
