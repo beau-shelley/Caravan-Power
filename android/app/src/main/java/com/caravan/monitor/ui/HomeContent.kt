@@ -286,11 +286,17 @@ private fun BatteryCard(s: HubState, outlook: Outlook, modifier: Modifier = Modi
             Row(Modifier.fillMaxWidth().onSizeChanged { wide = with(density) { it.width.toDp() } >= 330.dp },
                 verticalAlignment = Alignment.CenterVertically) {
                 // Line across the ring = safe to drain to tonight (hub's solar learning); none when it says stay full.
-                RingGauge(b.soc / 100.0, soc, Modifier.size(90.dp), stroke = 9.dp, spark = charging,
-                    mark = s.sf?.takeIf { b.on && it.markPct < 100 }?.let { it.markPct / 100.0 }) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        GradText("${Math.round(b.soc)}%", soc, 24.sp)
-                        Text("${fmt2(b.v)} V", style = MaterialTheme.typography.labelSmall, color = Accent.muted)
+                // The ring with the mark % under it (Beau 2026-12-21).
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    RingGauge(b.soc / 100.0, soc, Modifier.size(90.dp), stroke = 9.dp, spark = charging,
+                        mark = s.sf?.takeIf { b.on && it.markPct < 100 }?.let { it.markPct / 100.0 }) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            GradText("${Math.round(b.soc)}%", soc, 24.sp)
+                            Text("${fmt2(b.v)} V", style = MaterialTheme.typography.labelSmall, color = Accent.muted)
+                        }
+                    }
+                    s.sf?.takeIf { b.on && it.markPct < 100 }?.let {
+                        Text("Target charge ${it.markPct}%", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = Accent.white)
                     }
                 }
                 Spacer(Modifier.width(12.dp))

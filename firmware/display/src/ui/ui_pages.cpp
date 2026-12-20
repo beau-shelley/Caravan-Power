@@ -9,7 +9,7 @@ namespace ui {
 static lv_obj_t *spName[cv::NUM_SOLAR], *spChip[cv::NUM_SOLAR], *spW[cv::NUM_SOLAR];
 static lv_obj_t *spPv[cv::NUM_SOLAR], *spA[cv::NUM_SOLAR], *spToday[cv::NUM_SOLAR], *spMax[cv::NUM_SOLAR], *spErr[cv::NUM_SOLAR];
 static lv_obj_t *spPvCap[cv::NUM_SOLAR];
-static lv_obj_t *bpRows[7];
+static lv_obj_t *bpRows[8];
 static lv_obj_t *chart, *chartCard;
 // Mains (AC chargers) card: only while the hub detects mains charging; the
 // chart card narrows to make room.
@@ -77,10 +77,11 @@ void buildPower(lv_obj_t *p) {
   }
 
   lv_obj_t *b = card(p, GAP, PW_BOT_Y, PW_BAT_W, PW_BOT_H, "BATTERY DETAIL", col::CHARGE);
-  static const char *caps[] = {"Voltage", "Current", "Charge", "Victron solar", "BMPRO (roof)", "Loads", "Source"};
-  constexpr int rowStep = (innerOf(PW_BOT_H) - 24) / 7;
+  // "Target charge" = the solar learning's safe-to-drain-to % (the line on the Home ring).
+  static const char *caps[] = {"Voltage", "Current", "Charge", "Target charge", "Victron solar", "BMPRO (roof)", "Loads", "Source"};
+  constexpr int rowStep = (innerOf(PW_BOT_H) - 24) / 8;
   const lv_font_t *rf = rowStep >= 30 ? &lv_font_montserrat_16 : &lv_font_montserrat_14;
-  for (int i = 0; i < 7; i++) {
+  for (int i = 0; i < 8; i++) {
     lv_obj_t *cl = lbl(b, rf, col::MUTED, caps[i]);
     lv_obj_set_pos(cl, 0, 24 + i * rowStep);
     bpRows[i] = lbl(b, rf, col::TEXT, "--");
@@ -196,13 +197,16 @@ void updatePower() {
   } else {
     for (int i = 0; i < 3; i++) setText(bpRows[i], "--");
   }
-  setText(bpRows[3], "%.1f A", s.bat.solarA);
+  if (!s.sf.valid || !s.bat.online) setText(bpRows[3], "--");
+  else if (s.sf.markPct >= 100) setText(bpRows[3], "Stay full");
+  else setText(bpRows[3], "%u%%", s.sf.markPct);
+  setText(bpRows[4], "%.1f A", s.bat.solarA);
   // The BMPRO's own charger input: the roof panels (and the car's DC-DC while
   // towing). Mains is only added while the hub detects mains bulk charging.
-  if (s.bat.acOn) setText(bpRows[4], "%.1f A  + mains %.0f A", s.bat.chargerA, s.bat.acA);
-  else setText(bpRows[4], "%.1f A", s.bat.chargerA);
-  setText(bpRows[5], "%.1f A", s.bat.loadA);
-  setText(bpRows[6], "%s", s.bat.source == cv::BAT_SRC_BMPRO     ? "BMPRO"
+  if (s.bat.acOn) setText(bpRows[5], "%.1f A  + mains %.0f A", s.bat.chargerA, s.bat.acA);
+  else setText(bpRows[5], "%.1f A", s.bat.chargerA);
+  setText(bpRows[6], "%.1f A", s.bat.loadA);
+  setText(bpRows[7], "%s", s.bat.source == cv::BAT_SRC_BMPRO     ? "BMPRO"
                      : s.bat.source == cv::BAT_SRC_SHUNT   ? "Shunt"
                      : s.bat.source == cv::BAT_SRC_VICTRON ? "SmartShunt"
                                                            : "None");

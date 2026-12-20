@@ -123,12 +123,18 @@ private fun BatteryDetailCard(s: HubState, meta: Meta, outlook: Outlook) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // White tick = how low it can go tonight and still be full by sunset (from the hub's solar learning).
-            RingGauge(if (b.on) b.soc / 100.0 else 0.0, soc, Modifier.size(96.dp), stroke = 9.dp, spark = charging,
-                mark = s.sf?.takeIf { b.on && it.markPct < 100 }?.let { it.markPct / 100.0 }) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (b.on) GradText("${Math.round(b.soc)}%", soc, 25.sp)
-                    else Text("--", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Accent.muted)
-                    Text("charge", style = MaterialTheme.typography.labelSmall, color = Accent.muted)
+            // The ring with the mark % under it (Beau 2026-12-21).
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                RingGauge(if (b.on) b.soc / 100.0 else 0.0, soc, Modifier.size(96.dp), stroke = 9.dp, spark = charging,
+                    mark = s.sf?.takeIf { b.on && it.markPct < 100 }?.let { it.markPct / 100.0 }) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (b.on) GradText("${Math.round(b.soc)}%", soc, 25.sp)
+                        else Text("--", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Accent.muted)
+                        Text("charge", style = MaterialTheme.typography.labelSmall, color = Accent.muted)
+                    }
+                }
+                s.sf?.takeIf { b.on && it.markPct < 100 }?.let {
+                    Text("Target charge ${it.markPct}%", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = Accent.white)
                 }
             }
             Spacer(Modifier.width(16.dp))
