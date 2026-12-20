@@ -1430,6 +1430,29 @@ static void testSolarLearn() {
   JsonDocument lj;
   solarLogToJson(L, lj.to<JsonObject>());
   CHECK(lj["d"].size() == 1 && lj["d"][0][1] == 300);
+
+  // Night alert at the mark: once, re-armed 3 % above it or at sunrise.
+  State ns;
+  ns.night = true;
+  ns.bat.online = true;
+  ns.sf.valid = true;
+  ns.sf.markPct = 62;
+  MarkAlert ma;
+  ns.bat.soc = 70;
+  CHECK(ma.check(ns) == MarkAlert::NONE);
+  ns.bat.soc = 62;
+  CHECK(ma.check(ns) == MarkAlert::FIRE && !ma.armed);
+  ns.bat.soc = 58;
+  CHECK(ma.check(ns) == MarkAlert::NONE);
+  ns.bat.soc = 64;
+  CHECK(ma.check(ns) == MarkAlert::NONE);  // not 3 % above yet
+  ns.night = false;
+  CHECK(ma.check(ns) == MarkAlert::REARM && ma.armed);
+  ns.bat.soc = 40;
+  CHECK(ma.check(ns) == MarkAlert::NONE);  // daytime: no alert
+  ns.night = true;
+  ns.sf.markPct = 100;
+  CHECK(ma.check(ns) == MarkAlert::NONE);  // "keep it full" nights don't alert
 }
 
 int main() {

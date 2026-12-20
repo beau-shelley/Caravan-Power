@@ -185,6 +185,7 @@ private fun SunCard(sf: SolarOutlook, b: Battery, log: List<SolarDay>?, onLoadLo
             DetailChip("Day use", "${fmt1(sf.loadWh / 1000.0)} kWh", Modifier.weight(1f), Accent.load)
         }
         Spacer(Modifier.height(6.dp))
+        if (sf.markPct < 100) Hint("After sunset the hub sends a phone alert if the battery falls to this mark.")
         if (sf.todayWh > 0) Hint("Panels have put in ${fmt1(sf.todayWh / 1000.0)} kWh so far today.")
         Hint(if (sf.guess) "Uses a rough guess of ${sf.ratio} Wh per MJ/m² until 3 good days are logged. Counts on 85 % of the forecast, never below 20 %."
              else "Your panels make about ${sf.ratio} Wh per MJ/m² of forecast sun. Counts on 85 % of the forecast, never below 20 %.")

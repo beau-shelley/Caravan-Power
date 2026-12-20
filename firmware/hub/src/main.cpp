@@ -1089,6 +1089,31 @@ static void solarLoop() {
   if (loc.src == cv::LOC_NONE) return;  // no location: no sunrise/dusk, no forecast
   uint8_t save = gSolar.tick(gState, loc.lat, loc.lon, gConfig.bat.capacityAh);
   gState.sf = gSolar.outlook();
+  // "At tomorrow's mark" push (Beau 2026-12-20: aircon overnight). Kept across
+  // restarts so a restart in the night doesn't repeat it.
+  static cv::MarkAlert alert;
+  static bool loaded = false;
+  if (!loaded) {
+    Preferences p;
+    p.begin("solar", true);
+    alert.armed = p.getBool("markArmed", true);
+    p.end();
+    loaded = true;
+  }
+  cv::MarkAlert::Result r = alert.check(gState);
+  if (r == cv::MarkAlert::FIRE) {
+    char msg[120];
+    snprintf(msg, sizeof(msg), "Battery %.0f%%: down to the level %s sun is forecast to refill (%.0f kWh). Ease off the aircon.",
+             gState.bat.soc, gState.sf.forToday ? "today's" : "tomorrow's", gState.sf.expectWh / 1000.0f);
+    gNotify.push("Battery at the sun mark", msg, cv::SEV_WARN);
+    Serial.printf("[solar] %s\n", msg);
+  }
+  if (r != cv::MarkAlert::NONE) {
+    Preferences p;
+    p.begin("solar", false);
+    p.putBool("markArmed", alert.armed);
+    p.end();
+  }
   if (!save) return;
   Preferences p;
   if (!p.begin("solar", false)) return;

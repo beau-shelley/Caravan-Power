@@ -119,6 +119,25 @@ class SolarLearn {
   void updateOutlook(const State &s, bool night, float capAh);
 };
 
+// Phone alert when the battery runs down to the mark at night (e.g. aircon
+// overnight): fires once when the % falls to the mark after sunset, re-arms
+// once it is 3 % above the mark again or the sun is up.
+struct MarkAlert {
+  bool armed = true;
+  enum Result : uint8_t { NONE = 0, FIRE = 1, REARM = 2 };
+  Result check(const State &s) {
+    const SolarOutlook &f = s.sf;
+    bool watch = s.night && f.valid && f.markPct < 100 && s.bat.online;
+    if (armed) {
+      if (watch && s.bat.soc <= f.markPct) { armed = false; return FIRE; }
+    } else if (!s.night || (f.valid && s.bat.online && s.bat.soc >= f.markPct + 3)) {
+      armed = true;
+      return REARM;
+    }
+    return NONE;
+  }
+};
+
 // Forecast sun x10 for local date `day` from s.wx (0 = none).
 uint16_t forecastFor(const State &s, uint16_t day);
 
