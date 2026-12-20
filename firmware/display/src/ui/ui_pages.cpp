@@ -77,8 +77,8 @@ void buildPower(lv_obj_t *p) {
   }
 
   lv_obj_t *b = card(p, GAP, PW_BOT_Y, PW_BAT_W, PW_BOT_H, "BATTERY DETAIL", col::CHARGE);
-  // "Line tonight" = the solar learning's safe-to-drain-to % (the line on the Home ring).
-  static const char *caps[] = {"Voltage", "Current", "Charge", "Line tonight", "Victron solar", "BMPRO (roof)", "Loads", "Source"};
+  // "Target charge" = the solar learning's safe-to-drain-to % (the line on the Home ring).
+  static const char *caps[] = {"Voltage", "Current", "Charge", "Target charge", "Victron solar", "BMPRO (roof)", "Loads", "Source"};
   constexpr int rowStep = (innerOf(PW_BOT_H) - 24) / 8;
   const lv_font_t *rf = rowStep >= 30 ? &lv_font_montserrat_16 : &lv_font_montserrat_14;
   for (int i = 0; i < 8; i++) {

@@ -296,7 +296,7 @@ private fun BatteryCard(s: HubState, outlook: Outlook, modifier: Modifier = Modi
                         }
                     }
                     s.sf?.takeIf { b.on && it.markPct < 100 }?.let {
-                        Text("Line ${it.markPct}%", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = Accent.white)
+                        Text("Target charge ${it.markPct}%", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = Accent.white)
                     }
                 }
                 Spacer(Modifier.width(12.dp))
