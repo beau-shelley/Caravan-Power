@@ -157,6 +157,8 @@ private val still = mutableStateOf(0f)
 @Composable
 fun RingGauge(
     fraction: Double, color: Color, modifier: Modifier = Modifier, stroke: Dp = 12.dp, spark: Boolean = false,
+    /** Optional tick across the ring at this fraction (e.g. the "safe to drain to" mark). */
+    mark: Double? = null, markColor: Color = Color.White,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val f by animateFloatAsState(fraction.toFloat().coerceIn(0f, 1f), tween(900, easing = FastOutSlowInEasing), label = "ring")
@@ -184,6 +186,16 @@ fun RingGauge(
                 drawCircle(Color.White.copy(alpha = 0.35f), sw * 0.75f, p)
                 drawCircle(Color.White.copy(alpha = 0.95f), sw * 0.32f, p)
             }
+        }
+        if (mark != null) {
+            val a = (-90f + 360f * mark.toFloat().coerceIn(0f, 1f)) * (PI / 180f).toFloat()
+            val r = arc.width / 2
+            val inner = r - sw * 0.95f
+            val outer = r + sw * 0.95f
+            drawLine(Color.Black.copy(alpha = 0.5f), Offset(center.x + inner * cos(a), center.y + inner * sin(a)),
+                Offset(center.x + outer * cos(a), center.y + outer * sin(a)), strokeWidth = sw * 0.55f, cap = StrokeCap.Round)
+            drawLine(markColor, Offset(center.x + inner * cos(a), center.y + inner * sin(a)),
+                Offset(center.x + outer * cos(a), center.y + outer * sin(a)), strokeWidth = sw * 0.3f, cap = StrokeCap.Round)
         }
     }, contentAlignment = Alignment.Center, content = content)
 }

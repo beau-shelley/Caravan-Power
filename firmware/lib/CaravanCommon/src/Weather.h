@@ -16,6 +16,7 @@ struct DailyWx {
   uint8_t rainProb = 0;   // %
   float rainMm = 0;
   float gustMax = 0;      // km/h
+  float sunMJ = -1;       // sunshine on flat ground for the day, MJ/m2 (Open-Meteo shortwave_radiation_sum); -1 = none
 };
 
 enum LocationSource : uint8_t { LOC_NONE = 0, LOC_GPS = 1, LOC_PHONE = 2, LOC_MANUAL = 3 };

@@ -20,6 +20,7 @@
 #include "Leveling.h"
 #include "TheftGuard.h"
 #include "Weather.h"
+#include "SolarLearn.h"
 
 static int failures = 0, checks = 0;
 #define CHECK(cond)                                                 \
@@ -675,7 +676,8 @@ static void testWeather() {
     "daily":{"time":["2026-11-14","2026-11-15","2026-11-16","2026-11-17"],
       "weather_code":[2,61,95,0],"temperature_2m_max":[29.1,24.0,22.3,26.8],
       "temperature_2m_min":[14.2,15.1,12.9,10.4],"precipitation_probability_max":[10,80,95,0],
-      "precipitation_sum":[0.0,6.2,18.4,0.0],"wind_gusts_10m_max":[38.2,45.0,72.4,25.9]}})";
+      "precipitation_sum":[0.0,6.2,18.4,0.0],"wind_gusts_10m_max":[38.2,45.0,72.4,25.9],
+      "shortwave_radiation_sum":[28.4,9.1,null,31.0]}})";
   Weather w;
   strcpy(w.place, "Mudgee");
   CHECK(parseOpenMeteo(json, strlen(json), w));
@@ -685,6 +687,8 @@ static void testWeather() {
   CHECK(w.day[1].wday == 0);
   CHECK(w.day[2].code == 95 && w.day[2].rainProb == 95);
   NEAR(w.day[2].gustMax, 72.4f, 0.01f);
+  NEAR(w.day[0].sunMJ, 28.4f, 0.01f);
+  CHECK(w.day[2].sunMJ < 0);  // null = no forecast
   CHECK(!strcmp(w.place, "Mudgee"));
   Weather bad;
   CHECK(!parseOpenMeteo("{\"reason\":\"x\"}", 14, bad) && !bad.valid);
@@ -700,11 +704,14 @@ static void testWeather() {
   weatherFromJson(w2, d.as<JsonObjectConst>());
   CHECK(w2.valid && w2.day[3].wday == 2 && w2.day[1].rainProb == 80);
   NEAR(w2.day[2].tMin, 12.9f, 0.01f);
+  NEAR(w2.day[3].sunMJ, 31.0f, 0.01f);
+  CHECK(w2.day[2].sunMJ < 0);
   CHECK(!strcmp(w2.place, "Mudgee"));
 
   char path[400];
   openMeteoPath(path, sizeof(path), -32.6012f, 149.5867f);
   CHECK(strstr(path, "latitude=-32.601&longitude=149.587") != nullptr);
+  CHECK(strstr(path, "shortwave_radiation_sum") != nullptr);
 
   // NMEA RMC from a u-blox receiver (checksums computed per spec).
   NmeaParser g;
@@ -1308,6 +1315,146 @@ static void testIbc() {
   CHECK(cv::ibcCalValid(cv::IbcCal()));  // defaults
 }
 
+static void testSolarLearn() {
+  // Yellow Rock NSW, summer (AEDT, UTC+11). 2026-12-21 local = day 20808.
+  const float lat = -33.70f, lon = 150.63f, cap = 900;
+  const uint32_t t0 = 1797786000;  // 2026-12-20 17:00 UTC = 04:00 local on the 21st
+  const uint16_t d21 = (uint16_t)((t0 + 11 * 3600) / 86400);
+  CHECK(d21 == 20808);
+  State s;
+  s.tzOff = 11 * 3600;
+  s.wx.valid = true;
+  s.wx.updated = t0;
+  s.wx.day[0].sunMJ = 30;
+  s.wx.day[1].sunMJ = 12.5f;
+  s.wx.day[2].sunMJ = -1;
+  s.ts = t0;
+  CHECK(forecastFor(s, d21) == 300 && forecastFor(s, d21 + 1) == 125);
+  CHECK(forecastFor(s, d21 + 2) == 0 && forecastFor(s, d21 - 1) == 0 && forecastFor(s, d21 + 4) == 0);
+
+  SolarLearn L;
+  s.bat.online = true;
+  s.bat.v = 13.3f;
+  s.bat.soc = 60;
+  s.bat.loadA = 5;
+  Solar &p = s.solar[1];
+  p.online = true;
+  p.batV = 13.6f;
+  float yt = 1.95f;  // yesterday's total still showing before the controller's day starts
+  bool sawOutlook = false, logged = false;
+  uint8_t markAtNight = 0;
+  for (uint32_t t = t0; t < t0 + 18 * 3600; t += 5) {
+    s.ts = t;
+    float el = sunElevationDeg(t, lat, lon);
+    p.batA = el > 0 ? 40 * std::sin(el * 3.14159265f / 180) : 0;
+    if (p.batA > 0.5f) {
+      if (yt > 1.9f) yt = 0;
+      yt += p.batA * p.batV * 1.03f * 5 / 3600000;  // panel side a little higher
+    }
+    p.yieldTodayKwh = yt;
+    if (p.batA > 0) s.bat.soc = std::fmin(98, s.bat.soc + 0.001f);
+    uint8_t sv = L.tick(s, lat, lon, cap);
+    if (sv & SolarLearn::SAVE_LOG) logged = true;
+    if (t == t0) {  // 04:00: next sun is today's
+      CHECK(L.outlook().valid && L.outlook().forToday);
+      NEAR(L.outlook().fcMJ, 30, 0.01f);
+      markAtNight = L.outlook().markPct;
+    }
+    if (L.today().active) sawOutlook = true;
+  }
+  CHECK(sawOutlook && logged);
+  CHECK(L.count() == 1);
+  const SolarDay &d = L.day(0);
+  CHECK(d.day == d21 && d.fc10 == 300 && d.flags == 0);
+  CHECK(d.soc0 == 60 && d.soc1 > 60 && d.soc1 <= 98);
+  CHECK(d.harvWh > 2500 && d.harvWh < 6000);      // ~ 40 A peak sine day
+  CHECK(d.loadWh > 900 && d.loadWh < 1100);        // 5 A x 13.3 V x ~15 h sun-up to dusk
+  CHECK(!L.today().active && L.today().nextDay == d21 + 1 && L.today().nextFc10 == 125);
+  // Evening: outlook is for tomorrow (12.5 MJ).
+  CHECK(L.outlook().valid && !L.outlook().forToday);
+  NEAR(L.outlook().fcMJ, 12.5f, 0.01f);
+  CHECK(L.outlook().guess && L.outlook().days == 1);
+  // Guess ratio 250 Wh/MJ: 30 x 250 x 0.85 = 6375 Wh, minus 800 guessed load = 5575 Wh
+  // = 48.4 % of 900 Ah x 12.8 V -> 52 %.
+  CHECK(markAtNight == 52);
+
+  // Learned ratio: 3 more good days at 200 Wh/MJ; a full-early day and a
+  // shore-power day are ignored for the ratio.
+  SolarLearn M;
+  auto mk = [](uint16_t day, uint16_t fc10, uint16_t h, uint16_t load, uint8_t fl) {
+    SolarDay x; x.day = day; x.fc10 = fc10; x.harvWh = h; x.loadWh = load; x.flags = fl; return x;
+  };
+  M.add(mk(1, 200, 4000, 1000, 0));
+  M.add(mk(2, 300, 6000, 1200, 0));
+  M.add(mk(3, 300, 1000, 900, SD_FULL));   // throttled: not for the ratio, load counts
+  M.add(mk(4, 300, 9000, 5000, SD_MAINS)); // shore power: neither
+  M.add(mk(5, 100, 2000, 1100, 0));
+  uint8_t n = 0;
+  NEAR(M.ratio(&n), 200, 0.01f);
+  CHECK(n == 3);
+  NEAR(M.loadWh(), 1050, 0.01f);
+  // 20 MJ x 200 x 0.85 = 3400 - 1050 = 2350 Wh = 20.4 % -> drain to 80 %.
+  CHECK(M.markPct(20, 900) == 80);
+  CHECK(M.markPct(0.5f, 900) == 100);   // dull day: stay full
+  CHECK(M.markPct(60, 100) == 20);      // never below 20 %
+
+  // Log wraps at 30 days and survives a flash round trip.
+  for (int i = 0; i < 40; i++) M.add(mk(100 + i, 250, 5000, 1000, 0));
+  CHECK(M.count() == SF_LOG_DAYS && M.day(0).day == 110 && M.day(29).day == 139);
+  uint8_t buf[SolarLearn::kLogBytes];
+  CHECK(M.packLog(buf, sizeof(buf)) == sizeof(buf));
+  SolarLearn R;
+  R.unpackLog(buf, sizeof(buf));
+  CHECK(R.count() == 30 && R.day(29).day == 139 && R.day(0).harvWh == 5000);
+  R.unpackLog(buf, 5);  // truncated: ignored
+  CHECK(R.count() == 0);
+
+  // Restart in the afternoon (no sunrise seen): a partial day, not learned from.
+  SolarLearn P;
+  State s2 = s;
+  for (uint32_t t = t0 + 8 * 3600; t < t0 + 18 * 3600; t += 5) {
+    s2.ts = t;
+    P.tick(s2, lat, lon, cap);
+  }
+  CHECK(P.count() == 1 && (P.day(0).flags & SD_PARTIAL));
+
+  // State JSON carries the outlook.
+  State st;
+  st.sf = L.outlook();
+  JsonDocument doc;
+  stateToJson(st, doc.to<JsonObject>());
+  State back;
+  stateFromJson(back, doc.as<JsonObjectConst>());
+  CHECK(back.sf.valid && back.sf.markPct == st.sf.markPct && back.sf.days == 1 && back.sf.guess);
+  NEAR(back.sf.fcMJ, 12.5f, 0.01f);
+  JsonDocument lj;
+  solarLogToJson(L, lj.to<JsonObject>());
+  CHECK(lj["d"].size() == 1 && lj["d"][0][1] == 300);
+
+  // Night alert at the mark: once, re-armed 3 % above it or at sunrise.
+  State ns;
+  ns.night = true;
+  ns.bat.online = true;
+  ns.sf.valid = true;
+  ns.sf.markPct = 62;
+  MarkAlert ma;
+  ns.bat.soc = 70;
+  CHECK(ma.check(ns) == MarkAlert::NONE);
+  ns.bat.soc = 62;
+  CHECK(ma.check(ns) == MarkAlert::FIRE && !ma.armed);
+  ns.bat.soc = 58;
+  CHECK(ma.check(ns) == MarkAlert::NONE);
+  ns.bat.soc = 64;
+  CHECK(ma.check(ns) == MarkAlert::NONE);  // not 3 % above yet
+  ns.night = false;
+  CHECK(ma.check(ns) == MarkAlert::REARM && ma.armed);
+  ns.bat.soc = 40;
+  CHECK(ma.check(ns) == MarkAlert::NONE);  // daytime: no alert
+  ns.night = true;
+  ns.sf.markPct = 100;
+  CHECK(ma.check(ns) == MarkAlert::NONE);  // "keep it full" nights don't alert
+}
+
 int main() {
   testIbc();
   testTheftGuard();
@@ -1328,6 +1475,7 @@ int main() {
   testJsonRoundTrip();
   testSoc();
   testLink();
+  testSolarLearn();
   printf("%d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
 }

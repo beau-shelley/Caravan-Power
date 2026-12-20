@@ -166,6 +166,20 @@ struct ActiveAlert {
   char msg[64] = {0};
 };
 
+// What the app shows (sent in the state frame as "sf"; worked out by SolarLearn on the hub).
+struct SolarOutlook {
+  bool valid = false;      // false until there's a forecast for the next sunny day
+  uint8_t markPct = 0;     // safe to drain to tonight
+  bool forToday = false;   // the next daylight is today (after midnight) rather than tomorrow
+  float fcMJ = 0;          // forecast sun for that day
+  uint16_t expectWh = 0;   // expected harvest (forecast x ratio x trust)
+  uint16_t loadWh = 0;     // expected daytime load
+  float ratio = 0;         // Wh per MJ/m2
+  uint8_t days = 0;        // good days the ratio is learned from
+  bool guess = true;       // fewer than SF_MIN_DAYS: ratio is the rough guess
+  uint16_t todayWh = 0;    // harvest so far today (0 at night)
+};
+
 struct State {
   uint32_t ts = 0;      // unix time from hub (NTP)
   int32_t tzOff = 0;    // hub's local time offset from UTC in seconds (DST aware)
@@ -184,6 +198,7 @@ struct State {
   Level lvl;
   Secure sec;  // secure mode (anti-theft), see TheftGuard.h
   Weather wx;
+  SolarOutlook sf;  // tomorrow's sun and the "safe to drain to tonight" mark
   uint8_t alertCount = 0;
   ActiveAlert alerts[MAX_ACTIVE_ALERTS];
   bool wifi = false, cloud = false;

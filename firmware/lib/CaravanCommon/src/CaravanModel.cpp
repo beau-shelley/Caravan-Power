@@ -360,6 +360,19 @@ void stateToJson(const State &s, JsonObject o) {
   levelToJson(s.lvl, o["lvl"].to<JsonObject>());
   secureToJson(s.sec, o["sec"].to<JsonObject>());
   weatherToJson(s.wx, o["wx"].to<JsonObject>());
+  // Solar outlook: only once there's a forecast (left out = none).
+  if (s.sf.valid) {
+    JsonObject f = o["sf"].to<JsonObject>();
+    f["m"] = s.sf.markPct;
+    if (s.sf.forToday) f["td"] = 1;
+    f["fc"] = r1(s.sf.fcMJ);
+    f["e"] = s.sf.expectWh;
+    f["l"] = s.sf.loadWh;
+    f["r"] = std::round(s.sf.ratio);
+    f["n"] = s.sf.days;
+    if (s.sf.guess) f["g"] = 1;
+    f["h"] = s.sf.todayWh;
+  }
 
   JsonArray al = o["alerts"].to<JsonArray>();
   for (int i = 0; i < s.alertCount && i < MAX_ACTIVE_ALERTS; i++) {
@@ -478,6 +491,20 @@ void stateFromJson(State &s, JsonObjectConst o) {
   s.sec = Secure();
   if (o["sec"].is<JsonObjectConst>()) secureFromJson(s.sec, o["sec"]);
   if (o["wx"].is<JsonObjectConst>()) weatherFromJson(s.wx, o["wx"]);
+  s.sf = SolarOutlook();
+  if (o["sf"].is<JsonObjectConst>()) {
+    JsonObjectConst f = o["sf"];
+    s.sf.valid = true;
+    s.sf.markPct = f["m"] | 0;
+    s.sf.forToday = (f["td"] | 0) != 0;
+    s.sf.fcMJ = f["fc"] | 0.0f;
+    s.sf.expectWh = f["e"] | 0;
+    s.sf.loadWh = f["l"] | 0;
+    s.sf.ratio = f["r"] | 0.0f;
+    s.sf.days = f["n"] | 0;
+    s.sf.guess = (f["g"] | 0) != 0;
+    s.sf.todayWh = f["h"] | 0;
+  }
 
   JsonArrayConst al = o["alerts"];
   s.alertCount = 0;

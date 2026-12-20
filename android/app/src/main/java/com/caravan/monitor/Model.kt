@@ -152,6 +152,46 @@ data class LevelData(
 }
 
 data class ActiveAlert(val id: Int, val sev: Int, val ack: Boolean, val since: Long, val value: Double, val msg: String)
+/**
+ * Solar learning from the hub ("sf"): the next sunny day's forecast and the "safe to drain
+ * to tonight" mark. Null until the hub has a sun forecast (hub older than this, no location).
+ * fcMJ = forecast sun on flat ground (MJ/m2); expectWh = what the panels should put back
+ * (forecast x learned ratio x 85 %); loadWh = usual daytime use; ratio = Wh per MJ/m2
+ * learned from [days] good days ([guess] = fewer than 3, ratio is a rough start figure).
+ */
+data class SolarOutlook(
+    val markPct: Int, val forToday: Boolean, val fcMJ: Double, val expectWh: Int, val loadWh: Int,
+    val ratio: Int, val days: Int, val guess: Boolean, val todayWh: Int,
+) {
+    companion object {
+        fun parse(o: JSONObject?): SolarOutlook? = o?.let {
+            SolarOutlook(it.optInt("m"), it.optInt("td") != 0, it.optDouble("fc", 0.0), it.optInt("e"), it.optInt("l"),
+                it.optInt("r"), it.optInt("n"), it.optInt("g") != 0, it.optInt("h"))
+        }
+    }
+}
+
+/** One day of the hub's solar log (reply to {"c":"sf_log"}), oldest first. */
+data class SolarDay(val day: Int, val fcMJ: Double, val harvWh: Int, val loadWh: Int, val soc0: Int, val soc1: Int, val flags: Int) {
+    /** Local date: days since 1970-01-01. */
+    val date: java.time.LocalDate get() = java.time.LocalDate.ofEpochDay(day.toLong())
+    val fullEarly get() = flags and 1 != 0
+    val mains get() = flags and 2 != 0
+    val partial get() = flags and 4 != 0
+    /** Watt-hours per MJ/m2 of forecast sun, when the day counts for learning. */
+    val ratio: Int? get() = if (flags == 0 && fcMJ >= 1) Math.round(harvWh / fcMJ).toInt() else null
+
+    companion object {
+        fun parseList(a: JSONArray?): List<SolarDay> {
+            if (a == null) return emptyList()
+            return (0 until a.length()).mapNotNull { i ->
+                val r = a.optJSONArray(i) ?: return@mapNotNull null
+                SolarDay(r.optInt(0), r.optInt(1) / 10.0, r.optInt(2), r.optInt(3), r.optInt(4, 255), r.optInt(5, 255), r.optInt(6))
+            }
+        }
+    }
+}
+
 data class Weather(val ok: Boolean, val place: String, val tempC: Double, val windKmh: Double, val gustKmh: Double, val code: Int)
 data class Net(val wifi: Boolean, val cloud: Boolean, val ip: String)
 
@@ -170,6 +210,7 @@ data class HubState(
     val sec: Secure = Secure(),
     val lvl: LevelData = LevelData(),
     val ibc: Ibc? = null,
+    val sf: SolarOutlook? = null,
 ) {
     companion object {
         fun parse(o: JSONObject): HubState {
@@ -208,6 +249,7 @@ data class HubState(
                 sec = Secure.parse(o.optJSONObject("sec")),
                 lvl = LevelData.parse(o.optJSONObject("lvl")),
                 ibc = Ibc.parse(o.optJSONObject("ibc")),
+                sf = SolarOutlook.parse(o.optJSONObject("sf")),
             )
         }
     }
