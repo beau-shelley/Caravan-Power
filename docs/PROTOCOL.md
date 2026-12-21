@@ -82,7 +82,7 @@ The display transmits only immediately after a hub frame ends, so the half-duple
 
 When remote control is off, every command except the read-only ones is refused from MQTT.
 
-Rule metric keys: `bat_v bat_soc bat_a load_a charge_a solar_a solar1_a solar2_a temp_in temp_out temp_fridge tank1 tank2 tank3 wx_gust wx_rain` (the last two are today's forecast max gust and rain chance). Solar rules are in amps; older `solar_w`/`solar1_w`/`solar2_w` rules load as amps with thresholds divided by 13.5 V. `temp_fridge` rules compare against a 1 h average of the fridge reading (food temperature), so a door left open while packing does not trip them; screens still show the raw reading.
+Rule metric keys: `bat_v bat_soc bat_a load_a charge_a solar_a solar1_a solar2_a temp_in temp_out temp_fridge tank1 tank2 tank3 wx_gust wx_rain gas theft target` (`wx_*` are today's forecast max gust and rain chance; `target` = battery % above tonight's target charge from `sf`, only after sunset, 100 in the day or when the target is 100 %; the default "Target charge reached" rule is `target < 1`, 3 % hysteresis, 1 min delay, Warning). Solar rules are in amps; older `solar_w`/`solar1_w`/`solar2_w` rules load as amps with thresholds divided by 13.5 V. `temp_fridge` rules compare against a 1 h average of the fridge reading (food temperature), so a door left open while packing does not trip them; screens still show the raw reading.
 Actions: `none aircon_off inverter_off pumps_off`.
 
 ## Setting up from a phone or app

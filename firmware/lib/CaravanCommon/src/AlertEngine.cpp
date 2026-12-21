@@ -11,6 +11,11 @@ void formatAlert(char *buf, size_t n, const Rule &r, float value) {
     else snprintf(buf, n, "%s: movement - disarm within 5 min", r.name);  // short: fits the banner
     return;
   }
+  if (r.metric == M_TARGET) {
+    if (value < 0.5f) snprintf(buf, n, "%s: tomorrow's sun should refill it", r.name);
+    else snprintf(buf, n, "%s: %.0f%% above target", r.name, value);
+    return;
+  }
   const MetricInfo &mi = metricInfo(r.metric);
   const char *what = r.metric == M_TEMP_FRIDGE ? "food " : "";
   int dec = mi.step < 1.0f ? 1 : 0;

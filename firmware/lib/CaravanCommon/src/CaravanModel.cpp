@@ -24,6 +24,7 @@ static const MetricInfo kMetrics[M_COUNT] = {
     {"wx_rain", "Forecast rain chance", "%", 10.0f},
     {"gas", "Gas bottle", "%", 5.0f},
     {"theft", "Theft alarm", "", 1.0f},
+    {"target", "Charge above target", "%", 1.0f},
 };
 
 const MetricInfo &metricInfo(Metric m) { return kMetrics[m < M_COUNT ? m : 0]; }
@@ -77,6 +78,13 @@ bool metricValue(const State &s, Metric m, float &out) {
     // 10 + cause during the 5 min entry delay (warning), 20 + cause for the alarm (critical).
     case M_THEFT:
       out = s.sec.mode == SEC_ENTRY ? 10.0f + s.sec.cause : s.sec.mode == SEC_TRIGGERED ? 20.0f + s.sec.cause : 0;
+      return true;
+    // Battery % above tonight's target charge (the line on the battery ring):
+    // only after sunset; in the day, or when tomorrow can't refill it (target
+    // 100 %), it reads 100 so the alert clears at sunrise and never fires then.
+    case M_TARGET:
+      if (!s.bat.online || !s.sf.valid) return false;
+      out = s.night && s.sf.markPct < 100 ? std::round(s.bat.soc) - s.sf.markPct : 100;
       return true;
     default: return false;
   }
@@ -230,6 +238,15 @@ void loadDefaultRules(RuleSet &rs) {
   addRule(rs, "Grey tank full", M_TANK3, CMP_GT, 85, 5, 30, SEV_WARN);
   addRule(rs, "Strong wind forecast", M_WX_GUST, CMP_GT, 50, 10, 0, SEV_WARN);  // bring the awning in
   ensureTheftRule(rs);
+  ensureTargetRule(rs);
+}
+
+bool ensureTargetRule(RuleSet &rs) {
+  for (int i = 0; i < rs.count; i++)
+    if (rs.rules[i].metric == M_TARGET) return false;
+  // Fires when the battery is down to the target (less than 1 % above it),
+  // after 1 min; clears 3 % above it or at sunrise.
+  return addRule(rs, "Target charge reached", M_TARGET, CMP_LT, 1, 3, 60, SEV_WARN) != nullptr;
 }
 
 bool ensureTheftRule(RuleSet &rs) {

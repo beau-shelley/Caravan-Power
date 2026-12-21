@@ -227,6 +227,7 @@ enum Metric : uint8_t {
   M_WX_GUST, M_WX_RAIN,   // today's forecast max wind gust (km/h), rain chance (%)
   M_GAS,  // appended: rules refer to metrics by key, but keep the order stable
   M_THEFT,  // secure mode: 0 quiet, else the SecureCause that set the alarm off
+  M_TARGET, // battery % above tonight's target charge (solar learning); 100 in the day / no target
   M_COUNT
 };
 
@@ -293,6 +294,9 @@ void loadDefaultRules(RuleSet &rs);
 // Secure mode raises its alarm through a rule; puts the default one back if
 // it's missing (older saved rule lists, or deleted). Returns true if added.
 bool ensureTheftRule(RuleSet &rs);
+// "Target charge reached" (overnight, e.g. aircon): puts the default rule in
+// rule lists saved before it existed. Returns true if added.
+bool ensureTargetRule(RuleSet &rs);
 
 // ---------------------------------------------------------------- metadata
 // Slow-changing names/labels, sent on connect and whenever they change.

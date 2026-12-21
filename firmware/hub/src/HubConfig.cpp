@@ -120,6 +120,7 @@ void HubConfig::fromJson(JsonObjectConst o) {
   if (o["meta"].is<JsonObjectConst>()) cv::metaFromJson(meta, o["meta"]);
   if (o["rules"].is<JsonArrayConst>()) cv::rulesFromJson(rules, o["rules"]);
   cv::ensureTheftRule(rules);  // rule lists saved before secure mode existed
+  cv::ensureTargetRule(rules);  // ...and before the target charge alert
 
   JsonObjectConst b = o["bat"];
   if (!b.isNull()) {

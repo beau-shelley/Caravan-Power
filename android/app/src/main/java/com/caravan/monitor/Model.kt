@@ -334,6 +334,8 @@ object Metrics {
         Metric("wx_rain", "Forecast rain chance", "%", 10.0),
         Metric("gas", "Gas bottle", "%", 5.0),
         Metric("theft", "Theft alarm", "", 1.0),
+        // Battery % above tonight's target charge (solar learning); only after sunset.
+        Metric("target", "Charge above target", "%", 1.0),
     )
 
     /** Solar rules from a hub that hasn't been updated yet (watts). Shown, not offered. */
