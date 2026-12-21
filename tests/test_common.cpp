@@ -1431,28 +1431,49 @@ static void testSolarLearn() {
   solarLogToJson(L, lj.to<JsonObject>());
   CHECK(lj["d"].size() == 1 && lj["d"][0][1] == 300);
 
-  // Night alert at the mark: once, re-armed 3 % above it or at sunrise.
-  State ns;
-  ns.night = true;
-  ns.bat.online = true;
-  ns.sf.valid = true;
-  ns.sf.markPct = 62;
-  MarkAlert ma;
-  ns.bat.soc = 70;
-  CHECK(ma.check(ns) == MarkAlert::NONE);
-  ns.bat.soc = 62;
-  CHECK(ma.check(ns) == MarkAlert::FIRE && !ma.armed);
-  ns.bat.soc = 58;
-  CHECK(ma.check(ns) == MarkAlert::NONE);
-  ns.bat.soc = 64;
-  CHECK(ma.check(ns) == MarkAlert::NONE);  // not 3 % above yet
-  ns.night = false;
-  CHECK(ma.check(ns) == MarkAlert::REARM && ma.armed);
-  ns.bat.soc = 40;
-  CHECK(ma.check(ns) == MarkAlert::NONE);  // daytime: no alert
-  ns.night = true;
-  ns.sf.markPct = 100;
-  CHECK(ma.check(ns) == MarkAlert::NONE);  // "keep it full" nights don't alert
+  // "Target charge reached" rule: fires at night once the battery is down to
+  // the target, clears 3 % above it or at sunrise; never in the day.
+  {
+    RuleSet rs;
+    loadDefaultRules(rs);
+    CHECK(!ensureTargetRule(rs));  // in the defaults
+    RuleSet empty;
+    CHECK(ensureTargetRule(empty) && empty.count == 1 && empty.rules[0].metric == M_TARGET);
+    CHECK(metricFromKey("target") == M_TARGET);
+    State ns;
+    ns.night = true;
+    ns.bat.online = true;
+    ns.bat.source = BAT_SRC_VICTRON;
+    ns.bat.v = 13.2f;
+    ns.sf.valid = true;
+    ns.sf.markPct = 62;
+    AlertEngine e;
+    auto has = [&](const char *txt) {
+      for (int i = 0; i < ns.alertCount; i++)
+        if (strstr(ns.alerts[i].msg, txt)) return true;
+      return false;
+    };
+    uint32_t t = 0;
+    auto run = [&](float soc, int secs) {
+      ns.bat.soc = soc;
+      for (int k = 0; k < secs; k++, t++) e.evaluate(ns, rs, t * 1000u, 1000 + t);
+    };
+    run(70, 120);
+    CHECK(!has("Target charge"));
+    run(62.3f, 90);
+    CHECK(has("Target charge reached: tomorrow's sun should refill it"));
+    run(64, 30);
+    CHECK(has("Target charge"));  // not 3 % above yet
+    ns.night = false;              // sunrise
+    run(55, 5);
+    CHECK(!has("Target charge"));
+    run(40, 120);
+    CHECK(!has("Target charge"));  // daytime: never
+    ns.night = true;
+    ns.sf.markPct = 100;           // tomorrow can't refill it: no alert
+    run(50, 120);
+    CHECK(!has("Target charge"));
+  }
 }
 
 int main() {

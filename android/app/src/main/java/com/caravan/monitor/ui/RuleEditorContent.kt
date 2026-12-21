@@ -214,6 +214,7 @@ private fun defaultThreshold(key: String) = when (key) {
     "tank1", "tank2", "tank3" -> 20.0
     "wx_gust" -> 60.0; "wx_rain" -> 70.0
     "gas" -> 20.0
+    "target" -> 1.0
     else -> 0.0
 }
 
